@@ -4,9 +4,9 @@ namespace App\Http\Master\MsRateRanges;
 
 use App\Helpers\ApiResponse;
 use App\Http\Controllers\Controller;
+use App\Http\Master\MsRateRanges\Rq_StoreMsRateRanges;
 use App\Http\Master\MsRateRanges\Rs_MsRateRanges;
 use App\Http\Master\MsRateRanges\S_MsRateRanges;
-use Illuminate\Http\Request;
 
 class C_MsRateRanges extends Controller
 {
@@ -30,12 +30,12 @@ class C_MsRateRanges extends Controller
         ));
     }
 
-    public function store(Request $request)
+    public function store(Rq_StoreMsRateRanges  $request)
     {
         return ApiResponse::run(fn() => new Rs_MsRateRanges($this->services->create($request)));
     }
 
-    public function update(Request $request, string $id)
+    public function update(Rq_StoreMsRateRanges  $request, string $id)
     {
         return ApiResponse::run(fn() => new Rs_MsRateRanges($this->services->update($request, $id)));
     }
