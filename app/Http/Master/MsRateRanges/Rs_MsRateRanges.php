@@ -4,6 +4,7 @@ namespace App\Http\Master\MsRateRanges;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Str;
 
 class Rs_MsRateRanges extends JsonResource
 {
@@ -18,22 +19,26 @@ class Rs_MsRateRanges extends JsonResource
             'IsActive'     => (bool) $this->is_active,
             'CreatedBy'    => $this->created_by,
             'CreatedTime'  => $this->created_at,
-            'Schemes'      => $this->whenLoaded('schemes', fn() => $this->schemes->map(function ($scheme) {
-                $fees = $scheme->fees->mapWithKeys(
-                    fn($fee) => [$fee->component?->kode => (float) $fee->nominal]
-                );
-
-                return [
-                    'Id'            => $scheme->id,
-                    'Tenor'         => (int) $scheme->tenor,
-                    'Bunga'         => $scheme->bunga === null ? null : (float) $scheme->bunga,
-                    'PromoFee'      => $fees->get('PROMO_FEE'),
-                    'DanaProgram'   => $fees->get('DANA_PROGRAM'),
-                    'SupportDivisi' => $fees->get('SUPPORT_DIVISI'),
-                    'Ms01'          => $fees->get('MS_01'),
-                    'Ms02'          => $fees->get('MS_02'),
-                ];
-            })->values()),
+            'Schemes'      => $this->whenLoaded('schemes', fn() => $this->schemes
+                ->map(fn($scheme) => [
+                    'Id'       => $scheme->id,
+                    'Tenor'    => (int) $scheme->tenor,
+                    'Bunga'    => $scheme->bunga === null ? null : (float) $scheme->bunga,
+                    'IsActive' => (bool) $scheme->is_active,
+                    ...$this->mapFees($scheme),
+                ])
+                ->values()),
         ];
+    }
+
+    protected function mapFees($scheme): array
+    {
+        return $scheme->fees
+            ->filter(fn($fee) => $fee->component !== null)
+            ->sortBy(fn($fee) => $fee->component->kode)
+            ->mapWithKeys(fn($fee) => [
+                Str::studly(strtolower($fee->component->kode)) => (float) $fee->nominal,
+            ])
+            ->all();
     }
 }
