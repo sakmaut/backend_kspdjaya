@@ -3,6 +3,7 @@
 namespace App\Http\Master\MsRateSchemes;
 
 use App\Http\Master\MsRateRanges\M_MsRateRanges;
+use App\Http\Master\MsRateSchemeFees\M_MsRateSchemeFees;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 
@@ -32,13 +33,13 @@ class M_MsRateSchemes extends Model
         });
     }
 
-    public function rateRange()
+    public function range()
     {
         return $this->belongsTo(M_MsRateRanges::class, 'ms_rate_range_id', 'id');
     }
 
-    public function schemeFees()
+    public function fees()
     {
-        return $this->hasMany(\App\Http\Master\MsRateSchemeFees\M_MsRateSchemeFees::class, 'ms_rate_scheme_id', 'id');
+        return $this->hasMany(M_MsRateSchemeFees::class, 'ms_rate_scheme_id', 'id');
     }
 }

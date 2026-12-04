@@ -2,17 +2,11 @@
 
 namespace App\Http\Master\MsRateRanges;
 
-use App\Http\Master\MsRateRanges\M_MsRateRanges;
-
 class R_MsRateRanges
 {
     public function __construct(
         protected M_MsRateRanges $model
     ) {}
-
-    protected array $withRelations = [
-        'schemes'
-    ];
 
     protected array $columns = [
         'id',
@@ -27,11 +21,23 @@ class R_MsRateRanges
         'updated_at',
     ];
 
-    protected function baseQuery()
+    protected function relations(bool $onlyActive = false): array
+    {
+        return [
+            'schemes' => fn($q) => $q
+                ->select('id', 'ms_rate_range_id', 'tenor', 'bunga', 'is_active')
+                ->when($onlyActive, fn($q) => $q->where('is_active', true))
+                ->orderBy('tenor'),
+            'schemes.fees:id,ms_rate_scheme_id,fee_component_id,nominal',
+            'schemes.fees.component:id,kode',
+        ];
+    }
+
+    protected function baseQuery(bool $onlyActive = false)
     {
         return $this->model->query()
-            ->with($this->withRelations)
-            ->select($this->columns);
+            ->select($this->columns)
+            ->with($this->relations($onlyActive));
     }
 
     public function getAll()
@@ -46,18 +52,35 @@ class R_MsRateRanges
         return $this->baseQuery()->whereKey($id)->first();
     }
 
+    public function findByNominal(string $kategori, float $nominal)
+    {
+        return $this->baseQuery(true)
+            ->where('is_active', true)
+            ->where('kategori', $kategori)
+            ->where('min_nominal', '<=', $nominal)
+            ->where(fn($q) => $q
+                ->whereNull('max_nominal')
+                ->orWhere('max_nominal', '>=', $nominal))
+            ->whereHas('schemes', fn($q) => $q->where('is_active', true))
+            ->orderBy('min_nominal')
+            ->get();
+    }
+
     public function store(array $data)
     {
-        return $this->model->create($data);
+        $range = $this->model->create($data);
+
+        return $this->findById($range->getKey());
     }
 
-    public function update($range, array $data)
+    public function update(M_MsRateRanges $range, array $data)
     {
         $range->update($data);
-        return $range->fresh();
+
+        return $this->findById($range->getKey());
     }
 
-    public function delete($range)
+    public function delete(M_MsRateRanges $range)
     {
         return $range->delete();
     }

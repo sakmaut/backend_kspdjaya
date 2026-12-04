@@ -2,6 +2,8 @@
 
 namespace App\Http\Master\MsRateRanges;
 
+use App\Http\Master\MsFeeComponents\M_MsFeeComponents;
+use App\Http\Master\MsRateSchemeFees\M_MsRateSchemeFees;
 use App\Http\Master\MsRateSchemes\M_MsRateSchemes;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
@@ -40,5 +42,15 @@ class M_MsRateRanges extends Model
     public function schemes()
     {
         return $this->hasMany(M_MsRateSchemes::class, 'ms_rate_range_id', 'id');
+    }
+
+    public function fees()
+    {
+        return $this->hasMany(M_MsRateSchemeFees::class, 'ms_rate_scheme_id', 'id');
+    }
+
+    public function component()
+    {
+        return $this->belongsTo(M_MsFeeComponents::class, 'fee_component_id', 'id');
     }
 }
