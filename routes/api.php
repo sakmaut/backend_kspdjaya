@@ -41,6 +41,7 @@ use App\Http\Credit\Blacklist\BlacklistController;
 use App\Http\Credit\BungaMenurunFee\Controller\C_BungaMenurunFee;
 use App\Http\Credit\Tagihan\Controller\C_Tagihan;
 use App\Http\Credit\TagihanDocument\Controller\C_TagihanDocument;
+use App\Http\Master\MsRateRanges\C_MsRateRanges;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -244,6 +245,9 @@ Route::middleware(['auth:sanctum', 'time.access'])->group(function () {
 
     Route::resource('BungaMenurunFee', C_BungaMenurunFee::class);
     Route::resource('canvasing', CrSurveyVisumController::class);
+
+    //Master
+    Route::resource('ms_product', C_MsRateRanges::class);
 });
 
 
