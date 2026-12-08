@@ -1,19 +1,11 @@
 <?php
 
-use Illuminate\Foundation\Inspiring;
-use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
-/*
-|--------------------------------------------------------------------------
-| Console Routes
-|--------------------------------------------------------------------------
-|
-| This file is where you may define all of your Closure based console
-| commands. Each Closure is bound to a command instance allowing a
-| simple approach to interacting with each command's IO methods.
-|
-*/
+Schedule::command('demo:cron')->dailyAt('00:05')->timezone('Asia/Jakarta');
+Schedule::command('app:run-e-o-d')->dailyAt('04:00')->timezone('Asia/Jakarta');
 
-Artisan::command('inspire', function () {
-    $this->comment(Inspiring::quote());
-})->purpose('Display an inspiring quote');
+// Running On First Month ListBan
+Schedule::command('app:last-monthly-credit-insert')->hourly();
+Schedule::command('app:monthly-run-sp')->monthlyOn(1, '03:00')->timezone('Asia/Jakarta');
+Schedule::command('app:listan-service')->monthlyOn(1, '05:00')->timezone('Asia/Jakarta');
