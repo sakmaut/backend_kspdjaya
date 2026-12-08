@@ -109,7 +109,6 @@ Route::middleware(['auth:sanctum', 'time.access'])->group(function () {
     Route::resource('admin_fee', AdminFeeController::class);
     Route::post('fee_survey', [AdminFeeController::class, 'fee_survey']);
     Route::post('fee', [AdminFeeController::class, 'fee']);
-    Route::resource('AdminFee', C_MsRateRanges::class);
 
     // Route::resource('taksasi', TaksasiController::class)->except(['index']);
     Route::resource('taksasi', TaksasiController::class);
