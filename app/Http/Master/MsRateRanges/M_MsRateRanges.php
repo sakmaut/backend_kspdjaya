@@ -14,7 +14,6 @@ class M_MsRateRanges extends Model
     protected $fillable = [
         'id',
         'kategori',
-        'label_rentang',
         'min_nominal',
         'max_nominal',
         'is_active',

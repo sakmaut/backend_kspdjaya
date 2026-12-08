@@ -18,11 +18,15 @@ class Rq_StoreMsRateRanges extends FormRequest
     public function rules(): array
     {
         return [
-            'Kategori'     => ['required', 'string', Rule::in(['bulanan', 'musiman'])],
-            'LabelRentang' => ['required', 'string', 'max:100'],
-            'MinNominal'   => ['required', 'numeric', 'min:0'],
-            'MaxNominal'   => ['nullable', 'numeric', 'gte:MinNominal'],
-            'IsActive'     => ['sometimes', 'boolean'],
+            'SchemeId'          => ['nullable', 'string'],
+            'Kategori'          => ['required', 'string', Rule::in(['BULANAN', 'MUSIMAN', 'BUNGA_MENURUN'])],
+            'MinNominal'        => ['required', 'numeric', 'min:0'],
+            'MaxNominal'        => ['nullable', 'numeric', 'gte:MinNominal'],
+            'Tenor'             => ['required', 'integer', 'min:1'],
+            'Bunga'             => ['nullable', 'numeric', 'min:0'],
+            'Parameter'         => ['required', 'array', 'min:1'],
+            'Parameter.*.key'   => ['required', 'string'],
+            'Parameter.*.value' => ['required', 'numeric', 'min:0'],
         ];
     }
 
@@ -32,10 +36,12 @@ class Rq_StoreMsRateRanges extends FormRequest
             'required' => ':attribute wajib diisi.',
             'string'   => ':attribute harus berupa teks.',
             'numeric'  => ':attribute harus berupa angka.',
+            'integer'  => ':attribute harus berupa bilangan bulat.',
             'boolean'  => ':attribute harus bernilai true atau false.',
+            'array'    => ':attribute harus berupa daftar.',
             'in'       => ':attribute tidak valid.',
+            'exists'   => ':attribute tidak terdaftar.',
             'min'      => ':attribute minimal :min.',
-            'max'      => ':attribute maksimal :max karakter.',
             'gte'      => ':attribute harus lebih besar atau sama dengan Nominal Minimum.',
         ];
     }
@@ -43,11 +49,14 @@ class Rq_StoreMsRateRanges extends FormRequest
     public function attributes(): array
     {
         return [
-            'Kategori'     => 'Kategori',
-            'LabelRentang' => 'Label Rentang',
-            'MinNominal'   => 'Nominal Minimum',
-            'MaxNominal'   => 'Nominal Maksimum',
-            'IsActive'     => 'Status Aktif',
+            'Kategori'          => 'Kategori',
+            'MinNominal'        => 'Nominal Minimum',
+            'MaxNominal'        => 'Nominal Maksimum',
+            'Tenor'             => 'Tenor',
+            'Bunga'             => 'Bunga',
+            'Parameter'         => 'Parameter',
+            'Parameter.*.key'   => 'Kode Komponen',
+            'Parameter.*.value' => 'Nominal Komponen',
         ];
     }
 

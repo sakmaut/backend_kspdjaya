@@ -35,7 +35,6 @@ use App\Http\Controllers\Payment\ResetPrintKwitansi\ResetPrintKwitansiController
 use App\Http\Controllers\Pembayaran;
 use App\Http\Controllers\Ticketing\TicketingController;
 use App\Http\Controllers\Ticketing\TicketingMessages\TicketingMessagesController;
-use App\Http\Controllers\Transaction\TransactionController;
 use App\Http\Controllers\Welcome;
 use App\Http\Credit\Blacklist\BlacklistController;
 use App\Http\Credit\BungaMenurunFee\Controller\C_BungaMenurunFee;
@@ -110,6 +109,7 @@ Route::middleware(['auth:sanctum', 'time.access'])->group(function () {
     Route::resource('admin_fee', AdminFeeController::class);
     Route::post('fee_survey', [AdminFeeController::class, 'fee_survey']);
     Route::post('fee', [AdminFeeController::class, 'fee']);
+    Route::resource('AdminFee', C_MsRateRanges::class);
 
     // Route::resource('taksasi', TaksasiController::class)->except(['index']);
     Route::resource('taksasi', TaksasiController::class);

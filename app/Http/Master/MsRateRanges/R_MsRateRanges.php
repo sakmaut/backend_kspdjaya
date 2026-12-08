@@ -11,7 +11,6 @@ class R_MsRateRanges
     protected array $columns = [
         'id',
         'kategori',
-        'label_rentang',
         'min_nominal',
         'max_nominal',
         'is_active',
@@ -66,6 +65,11 @@ class R_MsRateRanges
             ->get();
     }
 
+    public function firstOrCreate(array $attributes, array $values = [])
+    {
+        return $this->model->query()->firstOrCreate($attributes, $values);
+    }
+
     public function store(array $data)
     {
         $range = $this->model->create($data);
@@ -82,6 +86,11 @@ class R_MsRateRanges
 
     public function delete(M_MsRateRanges $range)
     {
+        $range->schemes()->get()->each(function ($scheme) {
+            $scheme->fees()->delete();
+            $scheme->delete();
+        });
+
         return $range->delete();
     }
 }
