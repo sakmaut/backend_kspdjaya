@@ -191,8 +191,7 @@ class AdminFeeController extends Controller
             $range = $this->rateRanges->findTotalAdmin($angsuran_type, $plafond)->first();
 
             if (!$range) {
-                // throw new Exception("Master Fee tidak ditemukan", 404);
-                return [];
+                throw new Exception("Data Not Found", 404);
             }
 
             $struktur = [];
@@ -200,11 +199,11 @@ class AdminFeeController extends Controller
             foreach ($range->schemes as $scheme) {
                 $tenor = (int) $scheme->tenor;
                 $total = (float) ($scheme->total_admin ?? 0);
-                $effRate = (float) $scheme->bunga;
+                $suku = (float) $scheme->bunga; // bunga di DB = suku_bunga
 
                 $hitung = $angsuran_type === 'musiman'
-                    ? $this->hitungMusiman($tenor, $effRate, $total, $plafond)
-                    : $this->hitungBulanan($tenor, $effRate, $total, $plafond);
+                    ? $this->hitungMusiman($tenor, $suku, $total, $plafond)
+                    : $this->hitungBulanan($tenor, $suku, $total, $plafond);
 
                 $struktur["tenor_{$tenor}"] = [
                     'tenor' => (string) ($hitung['tenor'] ?? $tenor),
@@ -223,56 +222,61 @@ class AdminFeeController extends Controller
         return [
             'id' => $range->id,
             'tipe' => $range->kategori,
-            'range_start' => (float) $range->min_nominal,
-            'range_end' => $range->max_nominal !== null ? (float) $range->max_nominal : null,
+            'range_start' => (float) $range->min_nominal / 1000000,
+            'range_end' => $range->max_nominal !== null ? (float) $range->max_nominal / 1000000 : null,
         ];
     }
 
-    private function hitungBulanan(int $tenor, float $effRate, float $total, float $plafond): array
+    /**
+     * Bulanan: tenor dari DB = jumlah angsuran
+     */
+    private function hitungBulanan(int $tenor, float $suku, float $total, float $plafond): array
     {
-        if ($tenor <= 0 || $effRate <= 0) {
-            return $this->hasilKosong($effRate, $total);
+        if ($tenor <= 0 || $suku <= 0) {
+            return $this->hasilKosong($suku, $total);
         }
 
         $pokok = $plafond + $total;
-        $i = ($effRate / 100) / 12;
 
-        $flatRate = (($tenor * $i / (1 - pow(1 + $i, -$tenor))) - 1) * (12 / $tenor) * 100;
-        $interestMargin = intval(($flatRate / 12) * $tenor * $pokok / 100);
-
-        $angsuran = ceil(round(($pokok + $interestMargin) / $tenor, 3) / 1000) * 1000;
-
-        return $this->hasilAkhir($tenor, $angsuran, $pokok, $total);
+        return $this->hasilAkhir($tenor, $this->angsuranDariSuku($pokok, $suku, $tenor), $pokok, $total);
     }
 
-    private function hitungMusiman(int $tenor, float $effRate, float $total, float $plafond): array
+    /**
+     * Musiman: mapping legacy tenor DB => label tenor & jumlah angsuran
+     */
+    private function hitungMusiman(int $tenor, float $suku, float $total, float $plafond): array
     {
-        $bulan = [6 => 3, 12 => 6, 18 => 12, 24 => 18][$tenor] ?? null;
+        $label  = [6 => 3, 12 => 6, 18 => 12, 24 => 18][$tenor] ?? null;
+        $jumlah = [6 => 1, 12 => 1, 18 => 2, 24 => 3][$tenor] ?? null;
 
-        if ($bulan === null || $effRate <= 0) {
-            return $this->hasilKosong($effRate, $total);
+        if ($label === null || $suku <= 0) {
+            return $this->hasilKosong($suku, $total);
         }
 
         $pokok = $plafond + $total;
 
-        if ($bulan == 12 || $bulan == 18) {
-            $effRate = $this->calculate($bulan, $effRate / 100) * 100;
-        }
+        return ['tenor' => $label] + $this->hasilAkhir($jumlah, $this->angsuranDariSuku($pokok, $suku, $jumlah), $pokok, $total);
+    }
 
-        $angsuran = $this->angsuran($plafond, $total, $this->calculateBunga($effRate, $bulan), $bulan);
+    /**
+     * Kebalikan rumus suku_bunga legacy:
+     * suku = 12 * (angsuran - pokok/n) / pokok * 100  =>  angsuran = pokok * (1/n + suku/1200)
+     * dibulatkan ke atas per 1000 seperti legacy
+     */
+    private function angsuranDariSuku(float $pokok, float $suku, int $n): float
+    {
+        $angsuran = $pokok * (1 / $n + $suku / 1200);
 
-        $jumlahAngsuran = [3 => 1, 6 => 1, 12 => 2, 18 => 3][$bulan];
-
-        return ['tenor' => $bulan] + $this->hasilAkhir($jumlahAngsuran, $angsuran, $pokok, $total);
+        return ceil(round($angsuran, 2) / 1000) * 1000;
     }
 
     private function hasilAkhir(int $n, float $angsuran, float $pokok, float $total): array
     {
-        $number = excelRate($n, -$angsuran, $pokok) * 100;
+        $number = excelRate($n, -$angsuran, $pokok) * 100; // flat_rate
         $sukuBunga = ((12 * ($angsuran - ($pokok / $n))) / $pokok) * 100;
 
         return [
-            'eff_rate' => round($number * 12, 8),
+            'eff_rate' => round($number * 12, 8), // flat_rate * 12
             'angsuran' => $angsuran,
             'suku_bunga' => $sukuBunga,
             'total_bunga' => round(($pokok * ($sukuBunga / 100) / 12) * $n, 2),
@@ -281,12 +285,12 @@ class AdminFeeController extends Controller
         ];
     }
 
-    private function hasilKosong(float $effRate, float $total): array
+    private function hasilKosong(float $suku, float $total): array
     {
         return [
-            'eff_rate' => $effRate,
+            'eff_rate' => 0,
             'angsuran' => 0,
-            'suku_bunga' => 0,
+            'suku_bunga' => $suku,
             'total_bunga' => 0,
             'flat_rate' => 0,
             'total' => $total,
@@ -296,35 +300,56 @@ class AdminFeeController extends Controller
     public function fee(Request $request)
     {
         try {
-            $plafond = floatval($request->plafond / 1000000);
-            $angsuran_type = strtolower($request->jenis_angsuran);
-            $tenor = $request->tenor;
+            $plafond = (float) $request->plafond;
+            $angsuran_type = strtolower((string) $request->jenis_angsuran);
+            $tenor = (int) $request->tenor;
 
             if ($tenor == 0) {
-                $show = [];
-            } else {
-                if ($angsuran_type == 'bunga_menurun') {
-                    $show = $this->buildArrayBungaMenurun(
-                        [
-                            'returnSingle' => true,
-                            'plafond' => $request->plafond
-                        ]
-                    );
-                } else {
-                    $adminFee = $this->adminfee->checkRange($plafond, $angsuran_type);
-
-                    $show = $this->buildArray(
-                        $adminFee,
-                        [
-                            'returnSingle' => true,
-                            'type' => 'fee',
-                            'tenor' => (int) $tenor,
-                            'angsuran_type' => $angsuran_type,
-                            'plafond' => $request->plafond,
-                        ]
-                    );
-                }
+                return response()->json([], 200);
             }
+
+            if ($angsuran_type == 'bunga_menurun') {
+                return response()->json($this->buildArrayBungaMenurun([
+                    'returnSingle' => true,
+                    'plafond' => $request->plafond
+                ]), 200);
+            }
+
+            if (!in_array($angsuran_type, ['bulanan', 'musiman'])) {
+                throw new Exception("Jenis angsuran tidak valid", 422);
+            }
+
+            if ($plafond <= 0) {
+                throw new Exception("Plafond wajib diisi dan harus lebih dari 0", 422);
+            }
+
+            // musiman: tenor request = label (3/6/12/18), tenor di DB = 6/12/18/24
+            $tenorDb = $angsuran_type === 'musiman'
+                ? ([3 => 6, 6 => 12, 12 => 18, 18 => 24][$tenor] ?? null)
+                : $tenor;
+
+            if ($tenorDb === null) {
+                throw new Exception("Tenor {$tenor} tidak valid untuk angsuran musiman", 422);
+            }
+
+            $range = $this->rateRanges->findTotalAdmin($angsuran_type, $plafond, $tenorDb)->first();
+            $scheme = $range?->schemes->first();
+
+            if (!$range || !$scheme) {
+                throw new Exception("Data Not Found", 404);
+            }
+
+            $total = (float) ($scheme->total_admin ?? 0);
+            $suku = (float) $scheme->bunga; // bunga di DB = suku_bunga
+
+            $hitung = $angsuran_type === 'musiman'
+                ? $this->hitungMusiman($tenorDb, $suku, $total, $plafond)
+                : $this->hitungBulanan($tenorDb, $suku, $total, $plafond);
+
+            $show = $this->rangeHeader($range) + [
+                'tenor' => (string) ($hitung['tenor'] ?? $tenorDb),
+                'total_admin' => $total,
+            ] + $hitung;
 
             return response()->json($show, 200);
         } catch (\Exception $e) {
@@ -505,6 +530,7 @@ class AdminFeeController extends Controller
             $pokok_pembayaran = ($plafond + $total);
 
             $eff_rate = $tenorData['eff_rate'];
+            // $flat_rate = round($this->calculate_flat_interest($set_tenor, $eff_rate), 2);
             $flat_rate = (($set_tenor * (($eff_rate / 100) / 12) / (1 - pow((1 + (($eff_rate / 100) / 12)), (-$set_tenor)))) - 1) * (12 / $set_tenor) * 100;
             $interest_margin = intval(($flat_rate / 12) * $set_tenor * $pokok_pembayaran / 100);
 
