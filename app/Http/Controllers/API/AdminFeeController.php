@@ -191,7 +191,8 @@ class AdminFeeController extends Controller
             $range = $this->rateRanges->findTotalAdmin($angsuran_type, $plafond)->first();
 
             if (!$range) {
-                throw new Exception("Master Fee tidak ditemukan", 404);
+                // throw new Exception("Master Fee tidak ditemukan", 404);
+                return [];
             }
 
             $struktur = [];
