@@ -18,6 +18,7 @@ class R_MsRateSchemes
         'ms_rate_range_id',
         'tenor',
         'bunga',
+        'period',
         'is_active',
     ];
 

@@ -26,21 +26,6 @@ class C_MsRateRanges extends Controller
         return ApiResponse::run(fn() => Rs_MsRateRanges::collection($this->services->getSchemes($id)));
     }
 
-    // public function index()
-    // {
-    //     // return $this->services->getAll();
-    //     return ApiResponse::run(fn() => Rs_MsRateRanges::collection(
-    //         $this->services->getAll()
-    //     ));
-    // }
-
-    // public function show(string $id)
-    // {
-    //     return ApiResponse::run(fn() => new Rs_MsRateRanges(
-    //         $this->services->findById($id)
-    //     ));
-    // }
-
     public function store(Rq_StoreMsRateRanges  $request)
     {
         return ApiResponse::run(fn() => $this->services->create($request));

@@ -65,6 +65,31 @@ class R_MsRateRanges
             ->get();
     }
 
+    public function findTotalAdmin(string $kategori, float $nominal, ?int $tenor = null)
+    {
+        return $this->model->query()
+            ->select($this->columns)
+            ->where('is_active', true)
+            ->where('kategori', $kategori)
+            ->where('min_nominal', '<=', $nominal)
+            ->where(fn($q) => $q
+                ->whereNull('max_nominal')
+                ->orWhere('max_nominal', '>=', $nominal))
+            ->whereHas('schemes', fn($q) => $q
+                ->where('is_active', true)
+                ->when($tenor, fn($q) => $q->where('tenor', $tenor)))
+            ->with([
+                'schemes' => fn($q) => $q
+                    ->select('id', 'ms_rate_range_id', 'tenor', 'bunga', 'is_active')
+                    ->where('is_active', true)
+                    ->when($tenor, fn($q) => $q->where('tenor', $tenor))
+                    ->withSum('fees as total_admin', 'nominal')
+                    ->orderBy('tenor'),
+            ])
+            ->orderBy('min_nominal')
+            ->get();
+    }
+
     public function firstOrCreate(array $attributes, array $values = [])
     {
         return $this->model->query()->firstOrCreate($attributes, $values);

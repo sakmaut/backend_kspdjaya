@@ -14,6 +14,7 @@ class M_MsRateSchemes extends Model
         'id',
         'ms_rate_range_id',
         'tenor',
+        'period',
         'bunga',
         'is_active',
     ];

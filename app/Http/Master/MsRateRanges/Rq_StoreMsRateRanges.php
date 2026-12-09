@@ -20,10 +20,11 @@ class Rq_StoreMsRateRanges extends FormRequest
         return [
             'SchemeId'          => ['nullable', 'string'],
             'Kategori'          => ['required', 'string', Rule::in(['BULANAN', 'MUSIMAN', 'BUNGA_MENURUN'])],
-            'MinNominal'        => ['required', 'numeric', 'min:0'],
+            'MinNominal'        => ['required', 'numeric', 'min:1000000'],
             'MaxNominal'        => ['nullable', 'numeric', 'gte:MinNominal'],
             'Tenor'             => ['required', 'integer', 'min:1'],
-            'Bunga'             => ['nullable', 'numeric', 'min:0'],
+            'FlatRate'          => ['required', 'numeric', 'min:0'],
+            'Periode'           => ['nullable', 'integer', 'min:0'],
             'Parameter'         => ['required', 'array', 'min:1'],
             'Parameter.*.key'   => ['required', 'string'],
             'Parameter.*.value' => ['required', 'numeric', 'min:0'],

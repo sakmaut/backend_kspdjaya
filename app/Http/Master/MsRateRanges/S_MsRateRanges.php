@@ -19,11 +19,6 @@ class S_MsRateRanges
         protected R_MsFeeComponents $feeComponentRepository
     ) {}
 
-    // public function getAll()
-    // {
-    //     return $this->repository->getAll();
-    // }
-
     public function getAll()
     {
         return $this->schemeRepository->getAll();
@@ -75,8 +70,9 @@ class S_MsRateRanges
 
             $scheme = $this->schemeRepository->store([
                 'ms_rate_range_id' => $range->id,
-                'tenor'            => $data['Tenor'],
-                'bunga'            => $data['Bunga'] ?? 0,
+                'tenor'            => $data['Tenor'] ?? 0,
+                'bunga'            => $data['FlatRate'] ?? 0,
+                'period'           => $data['Periode'] ?? 0,
                 'is_active'        => true,
             ]);
 
@@ -103,39 +99,35 @@ class S_MsRateRanges
                 $this->reject('Scheme tidak ditemukan pada rentang ini');
             }
 
-            $kategori = $data['Kategori'];
+            $kategori = strtolower($data['Kategori']);
             $min      = $data['MinNominal'];
             $max      = array_key_exists('MaxNominal', $data) ? $data['MaxNominal'] : $range->max_nominal;
 
-            // tenor tidak boleh bentrok dengan scheme lain di range ini
             $otherSchemes = $schemes->reject(fn($item) => $scheme && $item->id === $scheme->id);
 
             if ($otherSchemes->contains('tenor', $data['Tenor'])) {
                 $this->reject("Tenor {$data['Tenor']} sudah ada untuk rentang ini");
             }
 
-            // semua tenor milik range ini tidak boleh bentrok dengan range lain
             $tenors = $otherSchemes->pluck('tenor')->push($data['Tenor'])->all();
 
             if ($this->schemeRepository->existsInOtherRange($id, $kategori, $min, $max, $tenors)) {
                 $this->reject("Data {$kategori} dengan rentang dan tenor tersebut sudah ada");
             }
 
-            $rangeChanged = (float) $min !== (float) $range->min_nominal
-                || $max != $range->max_nominal;
-
             $this->repository->update($range, [
-                'kategori'      => $kategori ?? "",
-                'min_nominal'   => $min,
-                'max_nominal'   => $max,
-                'is_active'     => $data['IsActive'] ?? $range->is_active,
-                'updated_by'    => $userId,
-                'updated_at'    => Carbon::now('Asia/Jakarta'),
+                'kategori'    => $kategori,
+                'min_nominal' => $min,
+                'max_nominal' => $max,
+                'is_active'   => $data['IsActive'] ?? $range->is_active,
+                'updated_by'  => $userId,
+                'updated_at'  => Carbon::now('Asia/Jakarta'),
             ]);
 
             $schemeData = [
                 'tenor'     => $data['Tenor'],
-                'bunga'     => $data['Bunga'] ?? $scheme->bunga ?? 0,
+                'bunga'     => $data['FlatRate'] ?? $scheme->bunga ?? 0,
+                'period'    => $data['Periode'] ?? $scheme->period ?? 0,
                 'is_active' => $data['IsActive'] ?? $scheme->is_active ?? true,
             ];
 

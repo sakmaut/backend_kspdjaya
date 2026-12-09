@@ -5,6 +5,7 @@ namespace App\Http\Controllers\API;
 use App\Http\Controllers\Component\ExceptionHandling;
 use App\Http\Controllers\Controller;
 use App\Http\Credit\BungaMenurunFee\Service\S_BungaMenurunFee;
+use App\Http\Master\MsRateRanges\R_MsRateRanges;
 use App\Models\M_AdminFee;
 use App\Models\M_AdminType;
 use Exception;
@@ -13,188 +14,282 @@ use Illuminate\Support\Facades\DB;
 
 class AdminFeeController extends Controller
 {
-    protected $adminfee;
-    protected $log;
-    protected $s_bungaMenurunFee;
-
     public function __construct(
-        M_AdminFee $admin_fee, 
-        ExceptionHandling $log,
-        S_BungaMenurunFee $s_bungaMenurunFee
-    )
-    {
-        $this->adminfee = $admin_fee;
-        $this->log = $log;
-        $this->s_bungaMenurunFee = $s_bungaMenurunFee;
-    }
+        protected M_AdminFee $adminfee,
+        protected ExceptionHandling $log,
+        protected S_BungaMenurunFee $s_bungaMenurunFee,
+        protected R_MsRateRanges $rateRanges
+    ) {}
 
-    public function index(Request $request)
-    {
-        try {
-            $data = M_AdminFee::with('links')->get();
-            $show = $this->buildArray($data);
+    // public function index(Request $request)
+    // {
+    //     try {
+    //         $data = M_AdminFee::with('links')->get();
+    //         $show = $this->buildArray($data);
 
-            return response()->json($show, 200);
-        } catch (\Exception $e) {
-            return $this->log->logError($e, $request);
-        }
-    }
+    //         return response()->json($show, 200);
+    //     } catch (\Exception $e) {
+    //         return $this->log->logError($e, $request);
+    //     }
+    // }
 
-    public function show(Request $request, $id)
-    {
-        try {
-            $data = M_AdminFee::with('links')->where('id', $id)->get();
+    // public function show(Request $request, $id)
+    // {
+    //     try {
+    //         $data = M_AdminFee::with('links')->where('id', $id)->get();
 
-            if ($data->isEmpty()) {
-                throw new Exception("Data Not Found", 404);
-            }
+    //         if ($data->isEmpty()) {
+    //             throw new Exception("Data Not Found", 404);
+    //         }
 
-            $show = $this->buildArray($data);
+    //         $show = $this->buildArray($data);
 
-            return response()->json($show, 200);
-        } catch (\Exception $e) {
-            return $this->log->logError($e, $request);
-        }
-    }
+    //         return response()->json($show, 200);
+    //     } catch (\Exception $e) {
+    //         return $this->log->logError($e, $request);
+    //     }
+    // }
 
-    public function store(Request $request)
-    {
-        DB::beginTransaction();
-        try {
+    // public function store(Request $request)
+    // {
+    //     DB::beginTransaction();
+    //     try {
 
-            $checkRange =   M_AdminFee::where('category', 'bulanan')
-                ->where(function ($query) use ($request) {
-                    $query->where(function ($q) use ($request) {
-                        $q->where('start_value', '<', $request->start_value)
-                            ->where('end_value', '>', $request->start_value);
-                    })->orWhere(function ($q) use ($request) {
-                        $q->where('start_value', '<', $request->end_value)
-                            ->where('end_value', '>', $request->end_value);
-                    });
-                })->get();
+    //         $checkRange =   M_AdminFee::where('category', 'bulanan')
+    //             ->where(function ($query) use ($request) {
+    //                 $query->where(function ($q) use ($request) {
+    //                     $q->where('start_value', '<', $request->start_value)
+    //                         ->where('end_value', '>', $request->start_value);
+    //                 })->orWhere(function ($q) use ($request) {
+    //                     $q->where('start_value', '<', $request->end_value)
+    //                         ->where('end_value', '>', $request->end_value);
+    //                 });
+    //             })->get();
 
-            if (!$checkRange->isEmpty()) {
-                throw new Exception("Data Range Sudah Ada");
-            }
+    //         if (!$checkRange->isEmpty()) {
+    //             throw new Exception("Data Range Sudah Ada");
+    //         }
 
-            $data_admin_fee = [
-                'category' => $request->kategory,
-                'start_value' => $request->start_value,
-                'end_value' => $request->end_value
-            ];
+    //         $data_admin_fee = [
+    //             'category' => $request->kategory,
+    //             'start_value' => $request->start_value,
+    //             'end_value' => $request->end_value
+    //         ];
 
-            $admin_fee_id = M_AdminFee::create($data_admin_fee);
+    //         $admin_fee_id = M_AdminFee::create($data_admin_fee);
 
-            if (isset($request->struktur) && is_array($request->struktur)) {
-                foreach ($request->struktur as $value) {
-                    $data_admin_type = [
-                        'admin_fee_id' => $admin_fee_id->id,
-                        'fee_name' => isset($value['key']) ? $value['key'] : '',
-                        '6_month' => $value['tenor6'],
-                        '12_month' => $value['tenor12'],
-                        '18_month' => $value['tenor18'],
-                        '24_month' => $value['tenor24']
-                    ];
+    //         if (isset($request->struktur) && is_array($request->struktur)) {
+    //             foreach ($request->struktur as $value) {
+    //                 $data_admin_type = [
+    //                     'admin_fee_id' => $admin_fee_id->id,
+    //                     'fee_name' => isset($value['key']) ? $value['key'] : '',
+    //                     '6_month' => $value['tenor6'],
+    //                     '12_month' => $value['tenor12'],
+    //                     '18_month' => $value['tenor18'],
+    //                     '24_month' => $value['tenor24']
+    //                 ];
 
-                    M_AdminType::create($data_admin_type);
-                }
-            }
+    //                 M_AdminType::create($data_admin_type);
+    //             }
+    //         }
 
-            DB::commit();
-            return response()->json(['message' => 'success'], 200);
-        } catch (\Exception $e) {
-            return $this->log->logError($e, $request);
-        }
-    }
+    //         DB::commit();
+    //         return response()->json(['message' => 'success'], 200);
+    //     } catch (\Exception $e) {
+    //         return $this->log->logError($e, $request);
+    //     }
+    // }
 
-    public function update(Request $request, $id)
-    {
-        DB::beginTransaction();
-        try {
+    // public function update(Request $request, $id)
+    // {
+    //     DB::beginTransaction();
+    //     try {
 
-            $admin_fee = M_AdminFee::find($id);
+    //         $admin_fee = M_AdminFee::find($id);
 
-            if (!$admin_fee) {
-                throw new Exception("Data Not Found", 404);
-            }
+    //         if (!$admin_fee) {
+    //             throw new Exception("Data Not Found", 404);
+    //         }
 
-            $data_admin_fee = [
-                'category' => $request->kategory,
-                'start_value' => $request->start_value,
-                'end_value' => $request->end_value
-            ];
+    //         $data_admin_fee = [
+    //             'category' => $request->kategory,
+    //             'start_value' => $request->start_value,
+    //             'end_value' => $request->end_value
+    //         ];
 
-            $admin_fee->update($data_admin_fee);
+    //         $admin_fee->update($data_admin_fee);
 
-            if (M_AdminType::where('admin_fee_id', $id)->exists()) {
-                M_AdminType::where('admin_fee_id', $id)->delete();
-            }
+    //         if (M_AdminType::where('admin_fee_id', $id)->exists()) {
+    //             M_AdminType::where('admin_fee_id', $id)->delete();
+    //         }
 
-            if (isset($request->struktur) && is_array($request->struktur)) {
-                foreach ($request->struktur as $value) {
-                    $data_admin_type = [
-                        'admin_fee_id' => $id,
-                        'fee_name' => isset($value['key']) ? $value['key'] : '',
-                        '6_month' => $value['tenor6'],
-                        '12_month' => $value['tenor12'],
-                        '18_month' => $value['tenor18'],
-                        '24_month' => $value['tenor24']
-                    ];
+    //         if (isset($request->struktur) && is_array($request->struktur)) {
+    //             foreach ($request->struktur as $value) {
+    //                 $data_admin_type = [
+    //                     'admin_fee_id' => $id,
+    //                     'fee_name' => isset($value['key']) ? $value['key'] : '',
+    //                     '6_month' => $value['tenor6'],
+    //                     '12_month' => $value['tenor12'],
+    //                     '18_month' => $value['tenor18'],
+    //                     '24_month' => $value['tenor24']
+    //                 ];
 
-                    M_AdminType::create($data_admin_type);
-                }
-            }
+    //                 M_AdminType::create($data_admin_type);
+    //             }
+    //         }
 
-            DB::commit();
-            return response()->json(['message' => 'success'], 200);
-        } catch (\Exception $e) {
-            return $this->log->logError($e, $request);
-        }
-    }
+    //         DB::commit();
+    //         return response()->json(['message' => 'success'], 200);
+    //     } catch (\Exception $e) {
+    //         return $this->log->logError($e, $request);
+    //     }
+    // }
+
+    // public function fee_survey(Request $request)  [LEGACY]
+    // {
+    //     try {
+    //         $plafond = (int) $request->plafond / 1000000;
+    //         $angsuran_type = strtolower($request->jenis_angsuran);
+    //
+    //         if ($plafond == null || $plafond == 0 || empty($plafond)) {
+    //             $adminFee = M_AdminFee::with('links')->get();
+    //         } else {
+    //             $adminFee = $this->adminfee->checkRange($plafond, $angsuran_type);
+    //         }
+    //
+    //         if ($angsuran_type == 'musiman') {
+    //             $show = $this->buildArrayMusiman($adminFee, ['returnSingle' => true, 'plafond' => $plafond, 'angsuran_type' => $angsuran_type]);
+    //         } elseif ($angsuran_type == 'bulanan') {
+    //             $show = $this->buildArray($adminFee, ['returnSingle' => true, 'plafond' => $plafond, 'angsuran_type' => $angsuran_type]);
+    //         } else {
+    //             $show = $this->buildArrayBungaMenurun(['returnSingle' => false, 'plafond' => $plafond]);
+    //         }
+    //
+    //         return response()->json($show, 200);
+    //     } catch (\Exception $e) {
+    //         return $this->log->logError($e, $request);
+    //     }
+    // }
 
     public function fee_survey(Request $request)
     {
         try {
-            $plafond = intval($request->plafond) / 1000000;
-            $angsuran_type = strtolower($request->jenis_angsuran);
+            $plafond = (float) $request->plafond;
+            $angsuran_type = strtolower((string) $request->jenis_angsuran);
 
-            if ($plafond == null || $plafond == 0 || empty($plafond)) {
-                $adminFee = M_AdminFee::with('links')->get();
-            } else {
-                $adminFee = $this->adminfee->checkRange($plafond, $angsuran_type);
+            if ($plafond <= 0) {
+                throw new Exception("Plafond wajib diisi dan harus lebih dari 0", 422);
             }
 
-            if ($angsuran_type == 'musiman') {
-                $show = $this->buildArrayMusiman(
-                    $adminFee,
-                    [
-                        'returnSingle' => true,
-                        'plafond' => $request->plafond,
-                        'angsuran_type' => $angsuran_type
-                    ]
-                );
-            } elseif ($angsuran_type == 'bulanan') {
-                $show = $this->buildArray(
-                    $adminFee,
-                    [
-                        'returnSingle' => true,
-                        'plafond' => $request->plafond,
-                        'angsuran_type' => $angsuran_type
-                    ]
-                );
-            } else {
-                $show = $this->buildArrayBungaMenurun(
-                    [
-                        'returnSingle' => false,
-                        'plafond' => $request->plafond
-                    ]
-                );
+            if (!in_array($angsuran_type, ['bulanan', 'musiman'])) {
+                return response()->json($this->buildArrayBungaMenurun([
+                    'returnSingle' => false,
+                    'plafond' => $request->plafond
+                ]), 200);
             }
 
-            return response()->json($show, 200);
+            $range = $this->rateRanges->findTotalAdmin($angsuran_type, $plafond)->first();
+
+            if (!$range) {
+                throw new Exception("Master Fee tidak ditemukan", 404);
+            }
+
+            $struktur = [];
+
+            foreach ($range->schemes as $scheme) {
+                $tenor = (int) $scheme->tenor;
+                $total = (float) ($scheme->total_admin ?? 0);
+                $effRate = (float) $scheme->bunga;
+
+                $hitung = $angsuran_type === 'musiman'
+                    ? $this->hitungMusiman($tenor, $effRate, $total, $plafond)
+                    : $this->hitungBulanan($tenor, $effRate, $total, $plafond);
+
+                $struktur["tenor_{$tenor}"] = [
+                    'tenor' => (string) ($hitung['tenor'] ?? $tenor),
+                    'total_admin' => $total,
+                ] + $hitung;
+            }
+
+            return response()->json($this->rangeHeader($range) + $struktur, 200);
         } catch (\Exception $e) {
             return $this->log->logError($e, $request);
         }
+    }
+
+    private function rangeHeader($range): array
+    {
+        return [
+            'id' => $range->id,
+            'tipe' => $range->kategori,
+            'range_start' => (float) $range->min_nominal,
+            'range_end' => $range->max_nominal !== null ? (float) $range->max_nominal : null,
+        ];
+    }
+
+    private function hitungBulanan(int $tenor, float $effRate, float $total, float $plafond): array
+    {
+        if ($tenor <= 0 || $effRate <= 0) {
+            return $this->hasilKosong($effRate, $total);
+        }
+
+        $pokok = $plafond + $total;
+        $i = ($effRate / 100) / 12;
+
+        $flatRate = (($tenor * $i / (1 - pow(1 + $i, -$tenor))) - 1) * (12 / $tenor) * 100;
+        $interestMargin = intval(($flatRate / 12) * $tenor * $pokok / 100);
+
+        $angsuran = ceil(round(($pokok + $interestMargin) / $tenor, 3) / 1000) * 1000;
+
+        return $this->hasilAkhir($tenor, $angsuran, $pokok, $total);
+    }
+
+    private function hitungMusiman(int $tenor, float $effRate, float $total, float $plafond): array
+    {
+        $bulan = [6 => 3, 12 => 6, 18 => 12, 24 => 18][$tenor] ?? null;
+
+        if ($bulan === null || $effRate <= 0) {
+            return $this->hasilKosong($effRate, $total);
+        }
+
+        $pokok = $plafond + $total;
+
+        if ($bulan == 12 || $bulan == 18) {
+            $effRate = $this->calculate($bulan, $effRate / 100) * 100;
+        }
+
+        $angsuran = $this->angsuran($plafond, $total, $this->calculateBunga($effRate, $bulan), $bulan);
+
+        $jumlahAngsuran = [3 => 1, 6 => 1, 12 => 2, 18 => 3][$bulan];
+
+        return ['tenor' => $bulan] + $this->hasilAkhir($jumlahAngsuran, $angsuran, $pokok, $total);
+    }
+
+    private function hasilAkhir(int $n, float $angsuran, float $pokok, float $total): array
+    {
+        $number = excelRate($n, -$angsuran, $pokok) * 100;
+        $sukuBunga = ((12 * ($angsuran - ($pokok / $n))) / $pokok) * 100;
+
+        return [
+            'eff_rate' => round($number * 12, 8),
+            'angsuran' => $angsuran,
+            'suku_bunga' => $sukuBunga,
+            'total_bunga' => round(($pokok * ($sukuBunga / 100) / 12) * $n, 2),
+            'flat_rate' => round($number, 10),
+            'total' => $total,
+        ];
+    }
+
+    private function hasilKosong(float $effRate, float $total): array
+    {
+        return [
+            'eff_rate' => $effRate,
+            'angsuran' => 0,
+            'suku_bunga' => 0,
+            'total_bunga' => 0,
+            'flat_rate' => 0,
+            'total' => $total,
+        ];
     }
 
     public function fee(Request $request)
@@ -372,7 +467,6 @@ class AdminFeeController extends Controller
         ];
     }
 
-
     private function buildStrukturBulanan($links, $specificTenor = null, $plafond)
     {
         $struktur = $links->map(function ($link) {
@@ -410,7 +504,6 @@ class AdminFeeController extends Controller
             $pokok_pembayaran = ($plafond + $total);
 
             $eff_rate = $tenorData['eff_rate'];
-            // $flat_rate = round($this->calculate_flat_interest($set_tenor, $eff_rate), 2);
             $flat_rate = (($set_tenor * (($eff_rate / 100) / 12) / (1 - pow((1 + (($eff_rate / 100) / 12)), (-$set_tenor)))) - 1) * (12 / $set_tenor) * 100;
             $interest_margin = intval(($flat_rate / 12) * $set_tenor * $pokok_pembayaran / 100);
 
@@ -525,59 +618,6 @@ class AdminFeeController extends Controller
 
         return $datas;
     }
-
-    // private function buildStrukturBungaMenurun($links, $specificTenor = null, $plafond)
-    // {
-    //     $struktur = $links->map(function ($link) {
-    //         return [
-    //             'fee_name' => $link['fee_name'],
-    //             '6_month' =>  floatval($link['6_month']),
-    //             '12_month' =>  floatval($link['12_month']),
-    //             '18_month' =>  floatval($link['18_month']),
-    //             '24_month' =>  floatval($link['24_month']),
-    //         ];
-    //     })->toArray();
-
-    //     $tenors = $specificTenor ? [$specificTenor] : ['6', '12', '18', '24'];
-
-    //     $strukturTenors = [];
-
-    //     foreach ($tenors as $tenor) {
-    //         $total = 0;
-    //         $tenor_name = $tenor . '_month';
-
-    //         foreach ($struktur as $s) {
-    //             $feeName = $s['fee_name'];
-    //             $feeValue = (int) $s[$tenor_name];
-
-    //             $tenorData[$feeName] = $feeValue;
-
-    //             if ($feeName !== 'eff_rate') {
-    //                 $total += $feeValue;
-    //             }
-    //         }
-
-    //         $pokok_pembayaran = ($plafond + $total);
-    //         $eff_rate = $tenorData['eff_rate'];
-
-    //         $calc = round($pokok_pembayaran * ($eff_rate / 100), 2);
-
-    //         if ($calc > 0) {
-    //             $tenorData['tenor'] = 5;
-    //             $tenorData['angsuran'] = $calc;
-    //             $tenorData['suku_bunga'] = $eff_rate;
-    //             $tenorData['total_bunga'] = round($calc * $tenor, 2);
-    //             $tenorData['flat_rate'] = 0;
-    //             $tenorData['eff_rate'] = 0;
-    //             $tenorData['total'] = $total;
-    //             $strukturTenors["tenor_$tenor"] = $tenorData;
-    //         }
-    //     }
-
-    //     $datas = !empty($plafond) ? $strukturTenors : [];
-
-    //     return $datas;
-    // }
 
     function angsuran($pokok, $admin, $bunga, $tenor)
     {

@@ -18,6 +18,8 @@ class Rs_MsRateRanges extends JsonResource
             'MinNominal' => (float) $range->min_nominal,
             'MaxNominal' => $range->max_nominal === null ? null : (float) $range->max_nominal,
             'Tenor'      => (int) $this->tenor,
+            'FlatRate'      => (float) $this->bunga,
+            'Period'     => $this->period,
             'Parameter'  => $this->fees
                 ->filter(fn($fee) => $fee->component !== null)
                 ->map(fn($fee) => [
