@@ -8,6 +8,7 @@ use App\Http\Master\MsRateSchemeFees\R_MsRateSchemeFees;
 use App\Http\Master\MsRateSchemes\R_MsRateSchemes;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 
 class S_MsRateRanges
@@ -18,6 +19,18 @@ class S_MsRateRanges
         protected R_MsRateSchemeFees $schemeFeeRepository,
         protected R_MsFeeComponents $feeComponentRepository
     ) {}
+
+    private const COMPONENTS = [
+        'ADMIN_MURNI',
+        'CADANGAN_RESIKO',
+        'PROMO_FEE',
+        'DANA_PROGRAM',
+        'SUPPORT_DIVISI',
+        'MS_01',
+        'MS_02',
+        'MS_03',
+        'INPUT_ADMIN_SYSTEM',
+    ];
 
     public function getAll()
     {
@@ -171,5 +184,101 @@ class S_MsRateRanges
         throw ValidationException::withMessages([
             'Tenor' => $message,
         ]);
+    }
+
+    public function import($request)
+    {
+        $rows = $request->input('data') ?? array_values($request->all());
+
+        $rules = [
+            'data'              => 'required|array|min:1',
+            'data.*.jenis'      => 'required|string',
+            'data.*.min'        => 'required|numeric|min:0',
+            'data.*.max'        => 'required|numeric|gte:data.*.min',
+            'data.*.tenor'      => 'required|integer|min:1',
+            'data.*.period'     => 'nullable|integer|min:0',
+            'data.*.flate_rate' => 'required|numeric|min:0',
+        ];
+
+        foreach (self::COMPONENTS as $kode) {
+            $rules["data.*.{$kode}"] = 'nullable|numeric|min:0';
+        }
+
+        Validator::make(['data' => $rows], $rules)->validate();
+
+        $userId = $request->user()->id ?? 'SYSTEM';
+
+        return DB::transaction(function () use ($rows, $userId) {
+            $ranges  = [];
+            $created = 0;
+            $updated = 0;
+
+            foreach ($rows as $i => $row) {
+                $this->checkTotalAdmin($row, $i);
+
+                $kategori = strtolower($row['jenis']);
+                $key      = "{$kategori}|{$row['min']}|{$row['max']}";
+
+                $ranges[$key] ??= $this->repository->firstOrCreate(
+                    [
+                        'kategori'    => $kategori,
+                        'min_nominal' => $row['min'],
+                        'max_nominal' => $row['max'],
+                    ],
+                    [
+                        'is_active'  => true,
+                        'created_by' => $userId,
+                    ]
+                );
+
+                $rangeId = $ranges[$key]->id;
+                $scheme  = $this->schemeRepository->findByRangeId($rangeId)->firstWhere('tenor', $row['tenor']);
+
+                $schemeData = [
+                    'tenor'     => $row['tenor'],
+                    'bunga'     => round((float) $row['flate_rate'] * 100, 7),
+                    'period'    => $row['period'] ?? $scheme->period ?? 0,
+                    'is_active' => true,
+                ];
+
+                if ($scheme) {
+                    $this->schemeRepository->update($scheme, $schemeData);
+                    $this->schemeFeeRepository->deleteBySchemeId($scheme->id);
+                    $updated++;
+                } else {
+                    $scheme = $this->schemeRepository->store($schemeData + ['ms_rate_range_id' => $rangeId]);
+                    $created++;
+                }
+
+                $this->storeFees($scheme->id, array_map(
+                    fn($kode) => ['key' => $kode, 'value' => $row[$kode] ?? 0],
+                    self::COMPONENTS
+                ));
+            }
+
+            return [
+                'total_baris'     => count($rows),
+                'total_range'     => count($ranges),
+                'scheme_baru'     => $created,
+                'scheme_diupdate' => $updated,
+            ];
+        });
+    }
+
+    private function checkTotalAdmin(array $row, int $index): void
+    {
+        if (!isset($row['TOTAL_ADMIN'])) {
+            return;
+        }
+
+        $sum = array_sum(array_map(fn($kode) => (float) ($row[$kode] ?? 0), self::COMPONENTS));
+
+        if (abs($sum - (float) $row['TOTAL_ADMIN']) > 0.01) {
+            $baris = $index + 1;
+
+            throw ValidationException::withMessages([
+                "data.{$index}.TOTAL_ADMIN" => "Baris {$baris}: total komponen {$sum} tidak sama dengan TOTAL_ADMIN {$row['TOTAL_ADMIN']}",
+            ]);
+        }
     }
 }

@@ -247,6 +247,7 @@ Route::middleware(['auth:sanctum', 'time.access'])->group(function () {
 
     //Master
     Route::resource('ms_product', C_MsRateRanges::class);
+    Route::post('import_ms_product', [C_MsRateRanges::class, 'import']);
 });
 
 

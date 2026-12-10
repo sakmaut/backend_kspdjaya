@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Master\MsRateRanges\Rq_StoreMsRateRanges;
 use App\Http\Master\MsRateRanges\Rs_MsRateRanges;
 use App\Http\Master\MsRateRanges\S_MsRateRanges;
+use Illuminate\Http\Request;
 
 class C_MsRateRanges extends Controller
 {
@@ -42,5 +43,10 @@ class C_MsRateRanges extends Controller
             'message' => 'Data berhasil dihapus',
             'status'  => $this->services->delete($id)
         ]));
+    }
+
+    public function import(Request $request)
+    {
+        return ApiResponse::run(fn() => $this->services->import($request));
     }
 }
