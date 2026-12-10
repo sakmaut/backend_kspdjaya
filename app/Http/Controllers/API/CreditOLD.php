@@ -40,7 +40,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Ramsey\Uuid\Uuid;
 
-class Credit extends Controller
+class CreditOLD extends Controller
 {
     private $timeNow;
     protected $locationStatus;

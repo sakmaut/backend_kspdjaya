@@ -8,7 +8,6 @@ use App\Http\Controllers\API\{
     BranchController,
     CollateralController,
     CrAppilcationController,
-    Credit,
     CrSurveyController,
     CustomerController,
     DetailProfileController,
@@ -38,6 +37,7 @@ use App\Http\Controllers\Ticketing\TicketingMessages\TicketingMessagesController
 use App\Http\Controllers\Welcome;
 use App\Http\Credit\Blacklist\BlacklistController;
 use App\Http\Credit\BungaMenurunFee\Controller\C_BungaMenurunFee;
+use App\Http\Credit\Credit\C_Credit;
 use App\Http\Credit\Tagihan\Controller\C_Tagihan;
 use App\Http\Credit\TagihanDocument\Controller\C_TagihanDocument;
 use App\Http\Master\MsRateRanges\C_MsRateRanges;
@@ -102,10 +102,10 @@ Route::middleware(['auth:sanctum', 'time.access'])->group(function () {
     Route::post('image_upload_personal', [DetailProfileController::class, 'multipleUpload+']);
 
     // Credit
-    Route::post('pk', [Credit::class, 'index']);
-    Route::post('pk_cancel', [Credit::class, 'pkCancel']);
-    Route::get('pk_cancel_list', [Credit::class, 'pkCancelList']);
-    Route::post('CreditCancel', [Credit::class, 'CreditCancel']);
+    Route::post('pk', [C_Credit::class, 'index']);
+    Route::post('pk_cancel', [C_Credit::class, 'pkCancel']);
+    Route::get('pk_cancel_list', [C_Credit::class, 'pkCancelList']);
+    Route::post('CreditCancel', [C_Credit::class, 'CreditCancel']);
     Route::resource('admin_fee', AdminFeeController::class);
     Route::post('fee_survey', [AdminFeeController::class, 'fee_survey']);
     Route::post('fee', [AdminFeeController::class, 'fee']);
@@ -161,7 +161,7 @@ Route::middleware(['auth:sanctum', 'time.access'])->group(function () {
     Route::post('reset_password', [UsersController::class, 'resetPassword']);
 
     Route::resource('position', HrPositionController::class);
-    Route::post('checkCollateral', [Credit::class, 'checkCollateral']);
+    Route::post('checkCollateral', [C_Credit::class, 'checkCollateral']);
 
     Route::post('arus_kas', [ListBanController::class, 'index']);
     Route::post('listBan', [ListBanController::class, 'listBan']);

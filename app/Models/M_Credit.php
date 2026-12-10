@@ -87,6 +87,16 @@ class M_Credit extends Model
         return $this->hasOne(M_Customer::class, 'CUST_CODE', 'CUST_CODE');
     }
 
+    public function collaterals()
+    {
+        return $this->hasMany(M_CrCollateral::class, 'CR_CREDIT_ID', 'ID');
+    }
+
+    public function schedules()
+    {
+        return $this->hasMany(M_CreditSchedule::class, 'LOAN_NUMBER', 'LOAN_NUMBER');
+    }
+
     public function arrears()
     {
         return $this->hasMany(M_Arrears::class, 'LOAN_NUMBER', 'LOAN_NUMBER')->where('STATUS_REC', 'A');
