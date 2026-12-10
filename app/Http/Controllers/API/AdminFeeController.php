@@ -192,7 +192,11 @@ class AdminFeeController extends Controller
         $bungaTenor = $rate * ($tenor / 12);
         $angsuran = ceil(($pokok * (1 + $bungaTenor / 100)) / $period / 1000) * 1000;
 
-        return ['tenor' => $tenor, 'period' => $period] + $this->hasilAkhir($period, $angsuran, $pokok, $total);
+        return [
+            'tenor'  => $tenor,
+            'period' => $period,
+            'label'  => "{$period} X {$tenor}",
+        ] + $this->hasilAkhir($period, $angsuran, $pokok, $total);
     }
 
     private function flatRateFromEff(float $effRate, int $n): float
