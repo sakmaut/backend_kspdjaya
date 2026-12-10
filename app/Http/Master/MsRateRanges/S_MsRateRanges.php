@@ -190,13 +190,17 @@ class S_MsRateRanges
     {
         $rows = $request->input('data') ?? array_values($request->all());
 
+        $rows = array_map(fn($row) => array_merge($row, [
+            'jenis' => strtolower(trim($row['jenis'] ?? '')),
+        ]), $rows);
+
         $rules = [
             'data'              => 'required|array|min:1',
             'data.*.jenis'      => 'required|string',
             'data.*.min'        => 'required|numeric|min:0',
             'data.*.max'        => 'required|numeric|gte:data.*.min',
             'data.*.tenor'      => 'required|integer|min:1',
-            'data.*.period'     => 'nullable|integer|min:0',
+            'data.*.periode'    => 'nullable|integer|min:1',
             'data.*.flate_rate' => 'required|numeric|min:0',
         ];
 
@@ -216,7 +220,8 @@ class S_MsRateRanges
             foreach ($rows as $i => $row) {
                 $this->checkTotalAdmin($row, $i);
 
-                $kategori = strtolower($row['jenis']);
+                $kategori = $row['jenis'];
+                $period   = (int) (($row['periode'] ?? null) ?: 1);
                 $key      = "{$kategori}|{$row['min']}|{$row['max']}";
 
                 $ranges[$key] ??= $this->repository->firstOrCreate(
@@ -232,12 +237,17 @@ class S_MsRateRanges
                 );
 
                 $rangeId = $ranges[$key]->id;
-                $scheme  = $this->schemeRepository->findByRangeId($rangeId)->firstWhere('tenor', $row['tenor']);
+
+                // musiman dibedakan per tenor + periode, selain itu per tenor saja
+                $scheme = $this->schemeRepository->findByRangeId($rangeId)->first(
+                    fn($item) => $item->tenor == $row['tenor']
+                        && ($kategori !== 'musiman' || $item->period == $period)
+                );
 
                 $schemeData = [
                     'tenor'     => $row['tenor'],
                     'bunga'     => round((float) $row['flate_rate'] * 100, 7),
-                    'period'    => $row['period'] ?? $scheme->period ?? 0,
+                    'period'    => $period,
                     'is_active' => true,
                 ];
 
