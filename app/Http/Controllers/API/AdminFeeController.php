@@ -41,12 +41,12 @@ class AdminFeeController extends Controller
                 throw new Exception("Data Not Found", 404);
             }
 
-            $struktur = [];
+            $products = [];
             foreach ($range->schemes as $scheme) {
-                $struktur["tenor_{$scheme->tenor}"] = $this->formatSchemeResult($scheme, $angsuranType, $plafond);
+                $products[] = $this->formatSchemeResult($scheme, $angsuranType, $plafond);
             }
 
-            return response()->json($this->rangeHeader($range) + $struktur, 200);
+            return response()->json($this->rangeHeader($range) + ['products' => $products], 200);
         } catch (\Exception $e) {
             return $this->log->logError($e, $request);
         }
@@ -155,10 +155,7 @@ class AdminFeeController extends Controller
             'range_end' => $range->max_nominal !== null ? (float) $range->max_nominal : null,
         ];
     }
-
-    /**
-     * Bulanan: bunga DB (flat acuan) -> eff_rate acuan (1 desimal) -> flat_rate presisi -> angsuran.
-     */
+    
     private function hitungBulanan(int $tenor, float $suku, float $total, float $plafond): array
     {
         if ($tenor <= 0 || $suku <= 0) {
@@ -171,12 +168,9 @@ class AdminFeeController extends Controller
         $flatRate = $this->flatRateFromEff($effAcuan, $tenor);
         $angsuran = ceil(round($pokok * (1 / $tenor + $flatRate / 1200), 2) / 1000) * 1000;
 
-        return $this->hasilAkhir($tenor, $angsuran, $pokok, $total);
+        return ['label' => "{$tenor} Bulan"] + $this->hasilAkhir($tenor, $angsuran, $pokok, $total);
     }
 
-    /**
-     * Musiman: bunga DB (flat + 10%) -> eff_rate acuan -> bunga tenor -> angsuran per period.
-     */
     private function hitungMusiman(int $tenor, int $period, float $dbBunga, float $total, float $plafond): array
     {
         if ($tenor <= 0 || $dbBunga <= 0) {
@@ -195,7 +189,7 @@ class AdminFeeController extends Controller
         return [
             'tenor'  => $tenor,
             'period' => $period,
-            'label'  => "{$period} X {$tenor}",
+            'label'  => "{$period} X {$tenor} Bulan",
         ] + $this->hasilAkhir($period, $angsuran, $pokok, $total);
     }
 
