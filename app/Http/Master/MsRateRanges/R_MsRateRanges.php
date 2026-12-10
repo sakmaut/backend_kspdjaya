@@ -80,7 +80,7 @@ class R_MsRateRanges
                 ->when($tenor, fn($q) => $q->where('tenor', $tenor)))
             ->with([
                 'schemes' => fn($q) => $q
-                    ->select('id', 'ms_rate_range_id', 'tenor', 'bunga', 'is_active')
+                    ->select('id', 'ms_rate_range_id', 'tenor', 'period', 'bunga', 'is_active')
                     ->where('is_active', true)
                     ->when($tenor, fn($q) => $q->where('tenor', $tenor))
                     ->withSum('fees as total_admin', 'nominal')

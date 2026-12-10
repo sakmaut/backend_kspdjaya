@@ -12,10 +12,6 @@ use Illuminate\Http\Request;
 
 class AdminFeeController extends Controller
 {
-    private const MUSIMAN_LABEL_MAP = [6 => 3, 12 => 6, 18 => 12, 24 => 18];
-    private const MUSIMAN_INSTALLMENT_MAP = [6 => 1, 12 => 1, 18 => 2, 24 => 3];
-    private const MUSIMAN_DB_TENOR_MAP = [3 => 6, 6 => 12, 12 => 18, 18 => 24];
-
     public function __construct(
         protected ExceptionHandling $log,
         protected S_BungaMenurunFee $s_bungaMenurunFee,
@@ -82,11 +78,7 @@ class AdminFeeController extends Controller
                 throw new Exception("Plafond wajib diisi dan harus lebih dari 0", 422);
             }
 
-            $tenorDb = $angsuranType === 'musiman'
-                ? (self::MUSIMAN_DB_TENOR_MAP[$tenor] ?? $tenor)
-                : $tenor;
-
-            $range = $this->rateRanges->findTotalAdmin($angsuranType, $plafond, $tenorDb)->first();
+            $range = $this->rateRanges->findTotalAdmin($angsuranType, $plafond, $tenor)->first();
             $scheme = $range?->schemes->first();
 
             if (!$range || !$scheme) {
@@ -140,12 +132,13 @@ class AdminFeeController extends Controller
     private function formatSchemeResult(object $scheme, string $angsuranType, float $plafond): array
     {
         $tenor = (int) $scheme->tenor;
+        $period = max(1, (int) ($scheme->period ?? 1));
         $total = (float) ($scheme->total_admin ?? 0);
-        $suku = (float) $scheme->bunga;
+        $bunga = (float) $scheme->bunga;
 
         $hitung = $angsuranType === 'musiman'
-            ? $this->hitungMusiman($tenor, $suku, $total, $plafond)
-            : $this->hitungBulanan($tenor, $suku, $total, $plafond);
+            ? $this->hitungMusiman($tenor, $period, $bunga, $total, $plafond)
+            : $this->hitungBulanan($tenor, $bunga, $total, $plafond);
 
         return [
             'tenor' => (int) ($hitung['tenor'] ?? $tenor),
@@ -163,6 +156,9 @@ class AdminFeeController extends Controller
         ];
     }
 
+    /**
+     * Bulanan: bunga DB (flat acuan) -> eff_rate acuan (1 desimal) -> flat_rate presisi -> angsuran.
+     */
     private function hitungBulanan(int $tenor, float $suku, float $total, float $plafond): array
     {
         if ($tenor <= 0 || $suku <= 0) {
@@ -173,21 +169,28 @@ class AdminFeeController extends Controller
         $angsuranMentah = $pokok * (1 / $tenor + $suku / 1200);
         $effAcuan = round(FinanceHelper::rate($tenor, -$angsuranMentah, $pokok) * 100 * 12, 1);
         $flatRate = $this->flatRateFromEff($effAcuan, $tenor);
+        $angsuran = ceil(round($pokok * (1 / $tenor + $flatRate / 1200), 2) / 1000) * 1000;
 
-        return $this->hasilAkhir($tenor, $this->angsuranDariSuku($pokok, $flatRate, $tenor), $pokok, $total);
+        return $this->hasilAkhir($tenor, $angsuran, $pokok, $total);
     }
 
-    private function hitungMusiman(int $tenor, float $suku, float $total, float $plafond): array
+    /**
+     * Musiman: dinamis berdasarkan tenor (bulan) dan period (jumlah kali angsuran).
+     */
+    private function hitungMusiman(int $tenor, int $period, float $effRate, float $total, float $plafond): array
     {
-        if ($tenor <= 0 || $suku <= 0) {
-            return $this->hasilKosong($suku, $total);
+        if ($tenor <= 0 || $effRate <= 0) {
+            return $this->hasilKosong($effRate, $total);
         }
 
-        $label = self::MUSIMAN_LABEL_MAP[$tenor] ?? $tenor;
-        $jumlah = self::MUSIMAN_INSTALLMENT_MAP[$tenor] ?? max(1, (int) floor($tenor / 6));
         $pokok = $plafond + $total;
+        $rate = $period > 1
+            ? ($this->flatRateFromEff($effRate, $tenor) + 10)
+            : $effRate;
+        $bungaTenor = $rate * ($tenor / 12);
+        $angsuran = ceil(($pokok * (1 + $bungaTenor / 100)) / $period / 1000) * 1000;
 
-        return ['tenor' => $label] + $this->hasilAkhir($jumlah, $this->angsuranDariSuku($pokok, $suku, $jumlah), $pokok, $total);
+        return ['tenor' => $tenor, 'period' => $period] + $this->hasilAkhir($period, $angsuran, $pokok, $total);
     }
 
     private function flatRateFromEff(float $effRate, int $n): float
@@ -199,13 +202,6 @@ class AdminFeeController extends Controller
         $monthlyRate = ($effRate / 100) / 12;
 
         return (($n * $monthlyRate / (1 - pow(1 + $monthlyRate, -$n))) - 1) * (12 / $n) * 100;
-    }
-
-    private function angsuranDariSuku(float $pokok, float $suku, int $n): float
-    {
-        $angsuran = $pokok * (1 / $n + $suku / 1200);
-
-        return ceil(round($angsuran, 2) / 1000) * 1000;
     }
 
     private function hasilAkhir(int $n, float $angsuran, float $pokok, float $total): array
