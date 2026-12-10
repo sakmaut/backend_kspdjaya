@@ -170,8 +170,11 @@ class AdminFeeController extends Controller
         }
 
         $pokok = $plafond + $total;
+        $angsuranMentah = $pokok * (1 / $tenor + $suku / 1200);
+        $effAcuan = round(FinanceHelper::rate($tenor, -$angsuranMentah, $pokok) * 100 * 12, 1);
+        $flatRate = $this->flatRateFromEff($effAcuan, $tenor);
 
-        return $this->hasilAkhir($tenor, $this->angsuranDariSuku($pokok, $suku, $tenor), $pokok, $total);
+        return $this->hasilAkhir($tenor, $this->angsuranDariSuku($pokok, $flatRate, $tenor), $pokok, $total);
     }
 
     private function hitungMusiman(int $tenor, float $suku, float $total, float $plafond): array
@@ -185,6 +188,17 @@ class AdminFeeController extends Controller
         $pokok = $plafond + $total;
 
         return ['tenor' => $label] + $this->hasilAkhir($jumlah, $this->angsuranDariSuku($pokok, $suku, $jumlah), $pokok, $total);
+    }
+
+    private function flatRateFromEff(float $effRate, int $n): float
+    {
+        if ($n <= 1) {
+            return $effRate;
+        }
+
+        $monthlyRate = ($effRate / 100) / 12;
+
+        return (($n * $monthlyRate / (1 - pow(1 + $monthlyRate, -$n))) - 1) * (12 / $n) * 100;
     }
 
     private function angsuranDariSuku(float $pokok, float $suku, int $n): float
