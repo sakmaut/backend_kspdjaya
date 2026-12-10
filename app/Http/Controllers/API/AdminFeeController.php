@@ -175,18 +175,20 @@ class AdminFeeController extends Controller
     }
 
     /**
-     * Musiman: dinamis berdasarkan tenor (bulan) dan period (jumlah kali angsuran).
+     * Musiman: bunga DB (flat + 10%) -> eff_rate acuan -> bunga tenor -> angsuran per period.
      */
-    private function hitungMusiman(int $tenor, int $period, float $effRate, float $total, float $plafond): array
+    private function hitungMusiman(int $tenor, int $period, float $dbBunga, float $total, float $plafond): array
     {
-        if ($tenor <= 0 || $effRate <= 0) {
-            return $this->hasilKosong($effRate, $total);
+        if ($tenor <= 0 || $dbBunga <= 0) {
+            return $this->hasilKosong($dbBunga, $total);
         }
 
+        $flatPure = max(0.0, $dbBunga - 10);
+        $pmtUnit = (1 + ($flatPure / 100) * ($tenor / 12)) / $tenor;
+        $effRate = round(FinanceHelper::rate($tenor, -$pmtUnit, 1) * 100 * 12, 1);
+
         $pokok = $plafond + $total;
-        $rate = $period > 1
-            ? ($this->flatRateFromEff($effRate, $tenor) + 10)
-            : $effRate;
+        $rate = $period > 1 ? $dbBunga : $effRate;
         $bungaTenor = $rate * ($tenor / 12);
         $angsuran = ceil(($pokok * (1 + $bungaTenor / 100)) / $period / 1000) * 1000;
 
