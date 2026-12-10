@@ -38,7 +38,7 @@ class AdminFeeController extends Controller
             $range = $this->rateRanges->findTotalAdmin($angsuranType, $plafond)->first();
 
             if (!$range) {
-                throw new Exception("Data Not Found", 404);
+                return response()->json([], 200);
             }
 
             $products = [];
