@@ -18,6 +18,11 @@ use App\Http\Controllers\Repositories\TasksLogging\TasksInterface;
 use App\Http\Controllers\Repositories\TasksLogging\TasksRepository;
 use App\Http\Controllers\Repositories\Users\UserRepositories;
 use App\Http\Controllers\Repositories\Users\UsersRepositoryInterface;
+use App\Http\Master\MsFeeComponents\M_MsFeeComponents;
+use App\Http\Master\MsRateRanges\M_MsRateRanges;
+use App\Http\Master\MsRateSchemeFees\M_MsRateSchemeFees;
+use App\Http\Master\MsRateSchemes\M_MsRateSchemes;
+use App\Observers\RateMasterObserver;
 use Carbon\Carbon;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -49,6 +54,11 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        M_MsRateRanges::observe(RateMasterObserver::class);
+        M_MsRateSchemes::observe(RateMasterObserver::class);
+        M_MsFeeComponents::observe(RateMasterObserver::class);
+        M_MsRateSchemeFees::observe(RateMasterObserver::class);
+
         RateLimiter::for('api', function (Request $request) {
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
