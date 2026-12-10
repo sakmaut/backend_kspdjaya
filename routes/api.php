@@ -107,7 +107,7 @@ Route::middleware(['auth:sanctum', 'time.access'])->group(function () {
     Route::get('pk_cancel_list', [C_Credit::class, 'pkCancelList']);
     Route::post('CreditCancel', [C_Credit::class, 'CreditCancel']);
     Route::resource('admin_fee', AdminFeeController::class);
-    Route::post('fee_survey', [AdminFeeController::class, 'fee_survey']);
+    Route::post('get_product', [AdminFeeController::class, 'GetProductByPlafond']);
     Route::post('fee', [AdminFeeController::class, 'fee']);
 
     // Route::resource('taksasi', TaksasiController::class)->except(['index']);

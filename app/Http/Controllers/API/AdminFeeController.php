@@ -18,7 +18,7 @@ class AdminFeeController extends Controller
         protected R_MsRateRanges $rateRanges
     ) {}
 
-    public function fee_survey(Request $request)
+    public function GetProductByPlafond(Request $request)
     {
         try {
             $plafond = (float) $request->plafond;
