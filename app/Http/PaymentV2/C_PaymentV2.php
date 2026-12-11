@@ -15,8 +15,18 @@ class C_PaymentV2 extends Controller
 {
     public function __construct(
         protected S_PaymentV2 $service,
+        protected R_PaymentV2 $repository,
         protected ExceptionHandling $log
     ) {}
+
+    public function cancelList(Request $request)
+    {
+        try {
+            return response()->json($this->repository->getCancelList($request), 200);
+        } catch (Exception $e) {
+            return $this->log->logError($e, $request);
+        }
+    }
 
     public function store(Request $request)
     {

@@ -2,14 +2,40 @@
 
 namespace App\Http\PaymentV2;
 
+use App\Http\Resources\R_Kwitansi;
 use App\Models\M_Credit;
+use App\Models\M_Kwitansi;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Unified repository queries for PaymentV2 (pelunasan inquiry for flat & bunga_menurun).
+ * Unified repository queries for PaymentV2 (pelunasan inquiry & cancel list).
  */
 class R_PaymentV2
 {
+    public function getCancelList(Request $request)
+    {
+        $status = $request->query('status');
+        $statuses = !empty($status) ? [$status] : ['WAITING CANCEL', 'CANCEL'];
+
+        $query = M_Kwitansi::with('users')
+            ->whereIn('STTS_PAYMENT', $statuses)
+            ->orderBy('CREATED_AT', 'desc');
+
+        if (!empty($request->query('notrx'))) {
+            $query->where('NO_TRANSAKSI', 'like', '%' . $request->query('notrx') . '%');
+        }
+        if (!empty($request->query('no_kontrak'))) {
+            $query->where('LOAN_NUMBER', 'like', '%' . $request->query('no_kontrak') . '%');
+        }
+        if (!empty($request->query('nama'))) {
+            $query->where('NAMA', 'like', '%' . $request->query('nama') . '%');
+        }
+
+        $limit = (int) ($request->query('limit', 50));
+
+        return R_Kwitansi::collection($query->limit($limit)->get());
+    }
     /**
      * Return payoff summary for either bunga_menurun or regular/flat credit.
      *
