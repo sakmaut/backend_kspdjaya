@@ -16,7 +16,7 @@ class R_PaymentV2
     public function getCancelList(Request $request)
     {
         $status = $request->query('status');
-        $statuses = !empty($status) ? [$status] : ['WAITING CANCEL', 'CANCEL'];
+        $statuses = !empty($status) ? [$status] : ['WAITING CANCEL'];
 
         $query = M_Kwitansi::with('users')
             ->whereIn('STTS_PAYMENT', $statuses)
