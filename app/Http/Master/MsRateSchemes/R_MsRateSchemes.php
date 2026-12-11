@@ -32,9 +32,13 @@ class R_MsRateSchemes
     public function getAll()
     {
         return $this->baseQuery()
-            // ->orderBy('kategori', 'asc')
-            ->orderBy('tenor', 'asc')
-            ->get();
+            ->get()
+            ->sortBy([
+                ['range.kategori', 'asc'],
+                ['range.min_nominal', 'asc'],
+                ['tenor', 'asc'],
+            ])
+            ->values();
     }
 
     public function findById(string $id)
