@@ -176,7 +176,7 @@ class S_Credit
                 'tgllahir_pasangan' => $crSpouse->BIRTHDATE ?? null,
                 'alamat_pasangan' => $crSpouse->ADDRESS ?? null,
             ],
-            'pokok_margin' => bilanganCreditFormat($data->POKOK_PEMBAYARAN) ?? null,
+            'pokok_margin' => bilanganCreditFormat($data->INSTALLMENT_TYPE === 'bunga_menurun' ? $data->SUBMISSION_VALUE : $data->POKOK_PEMBAYARAN) ?? null,
             'tenor' => bilanganCreditFormat($data->TENOR, false) ?? null,
             'credit_id' => $existingCredit ? $existingCredit->ID : null,
             'tgl_awal_pk' => $existingCredit ? $this->setCreatedAt($existingCredit->CREATED_AT) : parseDatetoYMD($setDateGenerate),
