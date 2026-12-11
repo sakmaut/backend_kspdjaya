@@ -29,10 +29,7 @@ class AdminFeeController extends Controller
             }
 
             if (!in_array($angsuranType, ['bulanan', 'musiman'], true)) {
-                return response()->json($this->buildArrayBungaMenurun([
-                    'returnSingle' => false,
-                    'plafond' => $request->plafond,
-                ]), 200);
+                $angsuranType = 'bunga_menurun';
             }
 
             $range = $this->rateRanges->findTotalAdmin($angsuranType, $plafond)->first();
@@ -63,16 +60,9 @@ class AdminFeeController extends Controller
                 return response()->json([], 200);
             }
 
-            if ($angsuranType === 'bunga_menurun') {
-                return response()->json($this->buildArrayBungaMenurun([
-                    'returnSingle' => true,
-                    'plafond' => $request->plafond,
-                ]), 200);
-            }
-
-            if (!in_array($angsuranType, ['bulanan', 'musiman'], true)) {
+            if (!in_array($angsuranType, ['bulanan', 'musiman', 'bunga_menurun'], true)) {
                 throw new Exception("Jenis angsuran tidak valid", 422);
-            }
+            }   
 
             if ($plafond <= 0) {
                 throw new Exception("Plafond wajib diisi dan harus lebih dari 0", 422);
@@ -136,9 +126,11 @@ class AdminFeeController extends Controller
         $total = (float) ($scheme->total_admin ?? 0);
         $bunga = (float) $scheme->bunga;
 
-        $hitung = $angsuranType === 'musiman'
-            ? $this->hitungMusiman($tenor, $period, $bunga, $total, $plafond)
-            : $this->hitungBulanan($tenor, $bunga, $total, $plafond);
+        $hitung = match ($angsuranType) {
+            'musiman'       => $this->hitungMusiman($tenor, $period, $bunga, $total, $plafond),
+            'bunga_menurun' => $this->hitungBungaMenurun($tenor, $bunga, $total, $plafond),
+            default         => $this->hitungBulanan($tenor, $bunga, $total, $plafond),
+        };
 
         return [
             'tenor' => (int) ($hitung['tenor'] ?? $tenor),
@@ -191,6 +183,22 @@ class AdminFeeController extends Controller
             'period' => $period,
             'label'  => "{$period} X {$tenor} Bulan",
         ] + $this->hasilAkhir($period, $angsuran, $pokok, $total);
+    }
+
+    private function hitungBungaMenurun(int $tenor, float $bunga, float $total, float $plafond): array
+    {
+        if ($tenor <= 0 || $bunga <= 0) {
+            return $this->hasilKosong($bunga, $total);
+        }
+
+        $angsuran = ceil(round($plafond * $bunga / 100, 2) / 1000) * 1000;
+
+        return [
+            'label'       => "{$tenor} Bulan",
+            'angsuran'    => $angsuran,
+            'suku_bunga'  => $bunga,
+            'total'       => $total,
+        ];
     }
 
     private function flatRateFromEff(float $effRate, int $n): float
