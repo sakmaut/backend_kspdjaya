@@ -32,7 +32,8 @@ class R_MsRateSchemes
     public function getAll()
     {
         return $this->baseQuery()
-            ->orderBy('tenor')
+            ->orderBy('kategori', 'asc')
+            ->orderBy('tenor', 'asc')
             ->get();
     }
 
