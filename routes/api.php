@@ -41,6 +41,11 @@ use App\Http\Credit\Credit\C_Credit;
 use App\Http\Credit\Tagihan\Controller\C_Tagihan;
 use App\Http\Credit\TagihanDocument\Controller\C_TagihanDocument;
 use App\Http\Master\MsRateRanges\C_MsRateRanges;
+use App\Http\PaymentV2\{
+    C_BungaMenurunV2,
+    C_PaymentV2,
+    C_PelunasanV2
+};
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -129,19 +134,32 @@ Route::middleware(['auth:sanctum', 'time.access'])->group(function () {
     Route::post('kontrak_fasilitas', [CustomerController::class, 'fasilitas']);
     Route::post('struktur_kredit', [CustomerController::class, 'creditStruktur']);
 
-    Route::resource('payment', PaymentController::class);
-    Route::post('payment_attachment', [PaymentController::class, 'upload']);
-    Route::post('payment_approval', [PaymentController::class, 'approval']);
-    Route::post('payment_cancel', [PaymentController::class, 'cancel']);
+    // === LEGACY PAYMENT ROUTES (backup, tinggal uncomment untuk rollback) ===
+    // Route::resource('payment', PaymentController::class);
+    // Route::post('payment_attachment', [PaymentController::class, 'upload']);
+    // Route::post('payment_approval', [PaymentController::class, 'approval']);
+    // Route::post('payment_cancel', [PaymentController::class, 'cancel']);
     // Route::get('payment_cancel_list', [PaymentController::class, 'cancelList']);
+    // Route::post('pelunasan', [PelunasanController::class, 'checkCredit']);
+    // Route::post('payment_pelunasan', [PelunasanController::class, 'processPayment']);
+    // Route::get('list_pelunasan', [PelunasanController::class, 'index']);
+    // Route::post('data_pokok_sebagian', [C_PokokSebagian::class, 'index']);
+    // Route::post('payment_bunga_menurun', [C_PokokSebagian::class, 'proccessPayment']);
 
-    Route::post('pelunasan', [PelunasanController::class, 'checkCredit']);
-    Route::post('payment_pelunasan', [PelunasanController::class, 'processPayment']);
+    // === V2 PAYMENT ROUTES ===
+    Route::get('payment', [PaymentController::class, 'index']);
+    Route::get('payment/{payment}', [PaymentController::class, 'show']);
+    Route::post('payment', [C_PaymentV2::class, 'store']);
+    Route::post('payment_attachment', [PaymentController::class, 'upload']);
+    Route::post('payment_approval', [C_PaymentV2::class, 'approval']);
+    Route::post('payment_cancel', [C_PaymentV2::class, 'cancel']);
+
+    Route::post('pelunasan', [C_PelunasanV2::class, 'checkCredit']);
+    Route::post('payment_pelunasan', [C_PelunasanV2::class, 'processPayment']);
     Route::get('list_pelunasan', [PelunasanController::class, 'index']);
 
-    //Pembayaran Pokok Sebagian
-    // Route::post('data_pokok_sebagian', [C_PokokSebagian::class, 'index']);
-    Route::post('payment_bunga_menurun', [C_PokokSebagian::class, 'proccessPayment']);
+    //Pembayaran Pokok Sebagian (Bunga Menurun V2)
+    Route::post('payment_bunga_menurun', [C_BungaMenurunV2::class, 'proccessPayment']);
 
     //Blacklist
     Route::resource('blacklist', CrBlacklistController::class);

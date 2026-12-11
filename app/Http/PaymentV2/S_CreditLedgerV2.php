@@ -1,0 +1,158 @@
+<?php
+
+namespace App\Http\PaymentV2;
+
+use App\Enums\CreditStatus;
+use App\Models\M_Arrears;
+use App\Models\M_CrBlacklist;
+use App\Models\M_Credit;
+use App\Models\M_CreditSchedule;
+use App\Models\M_Customer;
+use Carbon\Carbon;
+use Ramsey\Uuid\Uuid;
+
+/**
+ * Shared ledger service for M_Credit totals, global statuses (AC/PT/BL/CL), and M_CrBlacklist.
+ */
+class S_CreditLedgerV2
+{
+    public function applyPayment(
+        M_Credit $credit,
+        float $paidPrincipal,
+        float $paidInterest,
+        float $paidPenalty,
+        float $discountPrincipal = 0,
+        float $discountInterest = 0,
+        float $discountPenalty = 0,
+        bool $isFullyPaid = false,
+        ?float $overrideInterestOri = null,
+        ?string $invoiceNo = null
+    ): void {
+        $statusRec = $credit->STATUS_REC;
+        $status = $credit->STATUS;
+
+        if ($isFullyPaid) {
+            $statusRec = CreditStatus::resolvePayoffStatus($discountPrincipal);
+            $status = CreditStatus::STATUS_DONE;
+        }
+
+        $payload = [
+            'STATUS_REC' => $statusRec,
+            'STATUS' => $status,
+            'PAID_PRINCIPAL' => (float) $credit->PAID_PRINCIPAL + $paidPrincipal,
+            'PAID_INTEREST' => (float) $credit->PAID_INTEREST + $paidInterest,
+            'PAID_PENALTY' => (float) $credit->PAID_PENALTY + $paidPenalty,
+            'DISCOUNT_PRINCIPAL' => (float) $credit->DISCOUNT_PRINCIPAL + $discountPrincipal,
+            'DISCOUNT_INTEREST' => (float) $credit->DISCOUNT_INTEREST + $discountInterest,
+            'DISCOUNT_PENALTY' => (float) $credit->DISCOUNT_PENALTY + $discountPenalty,
+        ];
+
+        if ($overrideInterestOri !== null) {
+            $payload['INTRST_ORI'] = $overrideInterestOri;
+        }
+
+        if ($isFullyPaid) {
+            $payload['END_DATE'] = Carbon::now('Asia/Jakarta');
+        }
+
+        $credit->update($payload);
+
+        if (CreditStatus::shouldBlacklist($statusRec)) {
+            $this->ensureBlacklisted($credit, $invoiceNo);
+        }
+    }
+
+    public function refreshInstallmentStatus(string $loanNumber): void
+    {
+        $credit = M_Credit::where('LOAN_NUMBER', $loanNumber)->first();
+        if (!$credit) {
+            return;
+        }
+
+        $unpaidSchedules = M_CreditSchedule::where('LOAN_NUMBER', $loanNumber)
+            ->where(fn($q) => $q->whereNull('PAID_FLAG')->orWhere('PAID_FLAG', '!=', 'PAID'))
+            ->count();
+
+        $activeArrears = M_Arrears::where('LOAN_NUMBER', $loanNumber)
+            ->whereIn('STATUS_REC', ['A', 'PENDING'])
+            ->count();
+
+        $isDone = ($unpaidSchedules === 0 && $activeArrears === 0);
+
+        $credit->update([
+            'STATUS' => $isDone ? CreditStatus::STATUS_DONE : CreditStatus::STATUS_ACTIVE,
+            'STATUS_REC' => $isDone ? CreditStatus::REC_CLOSED : CreditStatus::REC_ACTIVE,
+        ]);
+    }
+
+    public function isLoanFullySettled(M_Credit $credit, float $addedPrincipal = 0, float $addedInterest = 0): bool
+    {
+        $unpaidSchedules = M_CreditSchedule::where('LOAN_NUMBER', $credit->LOAN_NUMBER)
+            ->where(fn($q) => $q->whereNull('PAID_FLAG')->orWhere('PAID_FLAG', '!=', 'PAID'))
+            ->count();
+
+        $activeArrears = M_Arrears::where('LOAN_NUMBER', $credit->LOAN_NUMBER)
+            ->whereIn('STATUS_REC', ['A', 'PENDING'])
+            ->count();
+
+        $totalOriginal = (float) $credit->PCPL_ORI + (float) $credit->INTRST_ORI;
+        $totalPaid = (float) $credit->PAID_PRINCIPAL + (float) $credit->PAID_INTEREST + $addedPrincipal + $addedInterest;
+
+        return $totalOriginal <= $totalPaid && $unpaidSchedules === 0 && $activeArrears === 0;
+    }
+
+    public function revertTotals(
+        M_Credit $credit,
+        float $paidPrincipal,
+        float $paidInterest,
+        float $paidPenalty,
+        float $discountPrincipal = 0,
+        float $discountInterest = 0,
+        float $discountPenalty = 0,
+        ?int $modUserId = null
+    ): void {
+        $payload = [
+            'STATUS_REC' => CreditStatus::REC_ACTIVE,
+            'STATUS' => CreditStatus::STATUS_ACTIVE,
+            'PAID_PRINCIPAL' => max(0.0, (float) $credit->PAID_PRINCIPAL - $paidPrincipal),
+            'PAID_INTEREST' => max(0.0, (float) $credit->PAID_INTEREST - $paidInterest),
+            'PAID_PENALTY' => max(0.0, (float) $credit->PAID_PENALTY - $paidPenalty),
+            'DISCOUNT_PRINCIPAL' => max(0.0, (float) $credit->DISCOUNT_PRINCIPAL - $discountPrincipal),
+            'DISCOUNT_INTEREST' => max(0.0, (float) $credit->DISCOUNT_INTEREST - $discountInterest),
+            'DISCOUNT_PENALTY' => max(0.0, (float) $credit->DISCOUNT_PENALTY - $discountPenalty),
+            'MOD_DATE' => Carbon::now('Asia/Jakarta'),
+        ];
+
+        if ($modUserId !== null) {
+            $payload['MOD_USER'] = $modUserId;
+        }
+
+        $credit->update($payload);
+    }
+
+    public function ensureBlacklisted(M_Credit $credit, ?string $invoiceNo = null): void
+    {
+        if (empty($credit->CUST_CODE)) {
+            return;
+        }
+
+        if (M_CrBlacklist::where('LOAN_NUMBER', $credit->LOAN_NUMBER)->exists()) {
+            return;
+        }
+
+        $customer = M_Customer::where('CUST_CODE', $credit->CUST_CODE)->first();
+        if (!$customer) {
+            return;
+        }
+
+        M_CrBlacklist::create([
+            'ID' => Uuid::uuid7()->toString(),
+            'LOAN_NUMBER' => $credit->LOAN_NUMBER,
+            'KTP' => $customer->ID_NUMBER ?? null,
+            'KK' => $customer->KK_NUMBER ?? null,
+            'PERSON' => 'SYSTEM',
+            'DATE_ADD' => Carbon::now('Asia/Jakarta'),
+            'NOTE' => 'BL Pelunasan/Diskon Pokok' . ($invoiceNo ? " No Transaksi: {$invoiceNo}" : ''),
+        ]);
+    }
+}
