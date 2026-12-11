@@ -133,7 +133,7 @@ class AdminFeeController extends Controller
         };
 
         return [
-            'tenor' => (int) ($hitung['tenor'] ?? $tenor),
+            'tenor' => (string) ($hitung['tenor'] ?? $tenor),
             'total_admin' => $total,
         ] + $hitung;
     }
