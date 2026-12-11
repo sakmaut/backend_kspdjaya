@@ -60,6 +60,7 @@ class AdminFeeController extends Controller
                 return response()->json([], 200);
             }
 
+
             if (!in_array($angsuranType, ['bulanan', 'musiman', 'bunga_menurun'], true)) {
                 throw new Exception("Jenis angsuran tidak valid", 422);
             }   
