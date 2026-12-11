@@ -120,7 +120,7 @@ class S_Amortization
     private function generateBungaMenurun(string $setDate, object $data): array
     {
         $schedule = [];
-        $totalBayar = $data->SUBMISSION_VALUE + $data->TOTAL_ADMIN;
+        $totalBayar = $data->SUBMISSION_VALUE;
         $angsuranBunga = $data->INSTALLMENT;
         $term = (int) ceil($data->TENOR);
         $bakiDebet = $totalBayar;
