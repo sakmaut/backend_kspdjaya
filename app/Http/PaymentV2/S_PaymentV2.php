@@ -652,13 +652,13 @@ class S_PaymentV2
         ]);
 
         if ($bayarPokok != 0.0) {
-            $paymentDetailsBuffer[] = ['PAYMENT_ID' => $uid, 'ACC_KEYS' => 'ANGSURAN_POKOK', 'ORIGINAL_AMOUNT' => $bayarPokok];
+            $this->pushPaymentDetail($paymentDetailsBuffer, $uid, 'ANGSURAN_POKOK', $bayarPokok);
         }
         if ($bayarBunga != 0.0) {
-            $paymentDetailsBuffer[] = ['PAYMENT_ID' => $uid, 'ACC_KEYS' => 'ANGSURAN_BUNGA', 'ORIGINAL_AMOUNT' => $bayarBunga];
+            $this->pushPaymentDetail($paymentDetailsBuffer, $uid, 'ANGSURAN_BUNGA', $bayarBunga);
         }
         if ($bayarDenda != 0.0) {
-            $paymentDetailsBuffer[] = ['PAYMENT_ID' => $uid, 'ACC_KEYS' => 'BAYAR_DENDA', 'ORIGINAL_AMOUNT' => $bayarDenda];
+            $this->pushPaymentDetail($paymentDetailsBuffer, $uid, 'BAYAR_DENDA', $bayarDenda);
         }
     }
 
@@ -856,10 +856,10 @@ class S_PaymentV2
         $deltaInterest = $newInterest - $valBeforeInterest;
 
         if ($deltaPrincipal != 0.0) {
-            $paymentDetailsBuffer[] = ['PAYMENT_ID' => $uid, 'ACC_KEYS' => 'ANGSURAN_POKOK', 'ORIGINAL_AMOUNT' => $deltaPrincipal];
+            $this->pushPaymentDetail($paymentDetailsBuffer, $uid, 'ANGSURAN_POKOK', $deltaPrincipal);
         }
         if ($deltaInterest != 0.0) {
-            $paymentDetailsBuffer[] = ['PAYMENT_ID' => $uid, 'ACC_KEYS' => 'ANGSURAN_BUNGA', 'ORIGINAL_AMOUNT' => $deltaInterest];
+            $this->pushPaymentDetail($paymentDetailsBuffer, $uid, 'ANGSURAN_BUNGA', $deltaInterest);
         }
 
         $totalPaid = $newPrincipal + $newInterest;
@@ -895,10 +895,10 @@ class S_PaymentV2
         $diskonDenda = (float) ($res['diskon_denda'] ?? 0);
 
         if ($bayarDenda != 0.0) {
-            $paymentDetailsBuffer[] = ['PAYMENT_ID' => $uid, 'ACC_KEYS' => 'BAYAR_DENDA', 'ORIGINAL_AMOUNT' => $bayarDenda];
+            $this->pushPaymentDetail($paymentDetailsBuffer, $uid, 'BAYAR_DENDA', $bayarDenda);
         }
         if ($isDiscount && $diskonDenda > 0) {
-            $paymentDetailsBuffer[] = ['PAYMENT_ID' => $uid, 'ACC_KEYS' => 'DISKON_DENDA', 'ORIGINAL_AMOUNT' => $diskonDenda];
+            $this->pushPaymentDetail($paymentDetailsBuffer, $uid, 'DISKON_DENDA', $diskonDenda);
         }
 
         $newPenalty = $isDiscount ? $bayarDenda : ((float) $arrear->PAID_PENALTY + $bayarDenda);
@@ -954,10 +954,10 @@ class S_PaymentV2
             ]);
 
             if ((float) $kwitansi->PINALTY_PELUNASAN != 0.0) {
-                $paymentDetailsBuffer[] = ['PAYMENT_ID' => $uid, 'ACC_KEYS' => 'BAYAR PELUNASAN PINALTY', 'ORIGINAL_AMOUNT' => $kwitansi->PINALTY_PELUNASAN];
+                $this->pushPaymentDetail($paymentDetailsBuffer, $uid, 'BAYAR PELUNASAN PINALTY', (float) $kwitansi->PINALTY_PELUNASAN);
             }
             if ((float) $kwitansi->DISKON_PINALTY_PELUNASAN != 0.0) {
-                $paymentDetailsBuffer[] = ['PAYMENT_ID' => $uid, 'ACC_KEYS' => 'BAYAR PELUNASAN DISKON PINALTY', 'ORIGINAL_AMOUNT' => $kwitansi->DISKON_PINALTY_PELUNASAN];
+                $this->pushPaymentDetail($paymentDetailsBuffer, $uid, 'BAYAR PELUNASAN DISKON PINALTY', (float) $kwitansi->DISKON_PINALTY_PELUNASAN);
             }
         }
 
@@ -999,7 +999,7 @@ class S_PaymentV2
             foreach (['BAYAR_POKOK', 'BAYAR_BUNGA', 'BAYAR_DENDA', 'DISKON_POKOK', 'DISKON_BUNGA', 'DISKON_DENDA'] as $type) {
                 $amt = (float) ($res[strtolower($type)] ?? 0);
                 if ($amt != 0.0) {
-                    $paymentDetailsBuffer[] = ['PAYMENT_ID' => $uid, 'ACC_KEYS' => $type, 'ORIGINAL_AMOUNT' => $amt];
+                    $this->pushPaymentDetail($paymentDetailsBuffer, $uid, $type, $amt);
                 }
             }
 
@@ -1471,6 +1471,16 @@ class S_PaymentV2
                 'CREATED_AT' => Carbon::now('Asia/Jakarta'),
             ]
         );
+    }
+
+    protected function pushPaymentDetail(array &$buffer, string $paymentId, string $accKey, float $amount): void
+    {
+        $buffer[] = [
+            'ID' => Uuid::uuid7()->toString(),
+            'PAYMENT_ID' => $paymentId,
+            'ACC_KEYS' => $accKey,
+            'ORIGINAL_AMOUNT' => $amount,
+        ];
     }
 
     protected function isCollectorPosition(Request $request): bool
