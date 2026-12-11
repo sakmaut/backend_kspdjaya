@@ -61,12 +61,13 @@ class S_MsRateRanges
         $userId = $request->user()->id ?? 'SYSTEM';
 
         return DB::transaction(function () use ($data, $userId) {
-            $min = $data['MinNominal'];
-            $max = $data['MaxNominal'] ?? null;
+            $min      = $data['MinNominal'];
+            $max      = $data['MaxNominal'] ?? null;
             $kategori = strtolower($data['Kategori']);
+            $tenor    = $kategori === 'bunga_menurun' ? 5 : ($data['Tenor'] ?? 0);
 
-            if ($this->schemeRepository->existsDuplicate($kategori, $min, $max, $data['Tenor'])) {
-                $this->reject("Data {$kategori} dengan rentang dan tenor {$data['Tenor']} sudah ada");
+            if ($this->schemeRepository->existsDuplicate($kategori, $min, $max, $tenor)) {
+                $this->reject("Data {$kategori} dengan rentang dan tenor {$tenor} sudah ada");
             }
 
             $range = $this->repository->firstOrCreate(
@@ -76,15 +77,15 @@ class S_MsRateRanges
                     'max_nominal' => $max,
                 ],
                 [
-                    'is_active'     => true,
-                    'created_by'    => $userId,
+                    'is_active'  => true,
+                    'created_by' => $userId,
                 ]
             );
 
             $scheme = $this->schemeRepository->store([
                 'ms_rate_range_id' => $range->id,
-                'tenor'            => $data['Tenor'] ?? 0,
-                'bunga'            => $data['FlatRate'] ?? 0,
+                'tenor'            => $tenor,
+                'bunga'            => $data['Bunga'] ?? $data['FlatRate'] ?? 0,
                 'period'           => $data['Periode'] ?? 0,
                 'is_active'        => true,
             ]);
@@ -201,7 +202,8 @@ class S_MsRateRanges
             'data.*.max'        => 'required|numeric|gte:data.*.min',
             'data.*.tenor'      => 'required|integer|min:1',
             'data.*.periode'    => 'nullable|integer|min:1',
-            'data.*.flate_rate' => 'required|numeric|min:0',
+            'data.*.flate_rate' => 'required_unless:data.*.jenis,bunga_menurun|nullable|numeric|min:0',
+            'data.*.bunga'      => 'required_if:data.*.jenis,bunga_menurun|nullable|numeric|min:0',
         ];
 
         foreach (self::COMPONENTS as $kode) {
@@ -223,6 +225,10 @@ class S_MsRateRanges
                 $kategori = $row['jenis'];
                 $period   = (int) (($row['periode'] ?? null) ?: 1);
                 $key      = "{$kategori}|{$row['min']}|{$row['max']}";
+
+                $rate = $kategori === 'bunga_menurun'
+                    ? $row['bunga']
+                    : $row['flate_rate'];
 
                 $ranges[$key] ??= $this->repository->firstOrCreate(
                     [
@@ -246,7 +252,7 @@ class S_MsRateRanges
 
                 $schemeData = [
                     'tenor'     => $row['tenor'],
-                    'bunga'     => round((float) $row['flate_rate'] * 100, 7),
+                    'bunga'     => round((float) $rate * 100, 7),
                     'period'    => $period,
                     'is_active' => true,
                 ];

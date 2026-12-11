@@ -15,6 +15,17 @@ class Rq_StoreMsRateRanges extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation(): void
+    {
+        $kategori = strtoupper(trim((string) $this->input('Kategori')));
+
+        $this->merge(['Kategori' => $kategori]);
+
+        if ($kategori === 'BUNGA_MENURUN') {
+            $this->merge(['Tenor' => 5]);
+        }
+    }
+
     public function rules(): array
     {
         return [
