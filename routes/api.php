@@ -153,6 +153,7 @@ Route::middleware(['auth:sanctum', 'time.access'])->group(function () {
     Route::post('payment_attachment', [PaymentController::class, 'upload']);
     Route::post('payment_approval', [C_PaymentV2::class, 'approval']);
     Route::post('payment_cancel', [C_PaymentV2::class, 'cancel']);
+    Route::get('payment_cancel_list', [PaymentController::class, 'cancelList']);
 
     Route::post('pelunasan', [C_PelunasanV2::class, 'checkCredit']);
     Route::post('payment_pelunasan', [C_PelunasanV2::class, 'processPayment']);
