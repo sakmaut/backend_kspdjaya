@@ -30,6 +30,7 @@ class S_MsRateRanges
         'MS_02',
         'MS_03',
         'INPUT_ADMIN_SYSTEM',
+        'ADMIN_PROSES',
     ];
 
     public function getAll()
