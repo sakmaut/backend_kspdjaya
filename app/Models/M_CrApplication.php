@@ -71,6 +71,11 @@ class M_CrApplication extends Model
         });
     }
 
+    public function getKaposByBranch()
+    {
+        return $this->belongsTo(M_Branch::class, 'BRANCH', 'ID')->limit(1);
+    }
+
     public function cr_survey()
     {
         return $this->belongsTo(M_CrSurvey::class, 'CR_SURVEY_ID', 'id');

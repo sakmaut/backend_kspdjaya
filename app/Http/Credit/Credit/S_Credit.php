@@ -115,7 +115,8 @@ class S_Credit
         $crGuarantor = $data->cr_guarantors;
         $crSpouse = $data->cr_spouse;
         $guaranteeVehicles = $data->guarantee_vehicles;
-        $pihak1 = $this->repository->getKaposByBranch($data->BRANCH);
+        // $pihak1 = $this->repository->getKaposByBranch($data->BRANCH);
+        $pihak1 = $data->getKaposByBranch?->getKapos;
 
         $existingCredit = $data->credits->first();
         $creditCount = $data->credits->count();

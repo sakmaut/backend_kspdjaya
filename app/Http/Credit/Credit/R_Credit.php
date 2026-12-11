@@ -25,19 +25,120 @@ use Illuminate\Support\Facades\DB;
 
 class R_Credit
 {
+    // public function findApplicationWithDetails(string $orderNumber): ?M_CrApplication
+    // {
+    //     return M_CrApplication::with([
+    //         'cr_personal',
+    //         'cr_guarantors',
+    //         'cr_spouse',
+    //         'cr_oder',
+    //         'cr_personal_extra',
+    //         'cr_survey',
+    //         'guarantee_vehicles',
+    //         'guarantee_certifications',
+    //         'getKaposByBranch.getKapos',
+    //         'credits' => fn ($q) => $q->with(['schedules', 'collaterals']),
+    //     ])->where('ORDER_NUMBER', $orderNumber)->first();
+    // }
+
     public function findApplicationWithDetails(string $orderNumber): ?M_CrApplication
     {
-        return M_CrApplication::with([
-            'cr_personal',
-            'cr_guarantors',
-            'cr_spouse',
-            'cr_oder',
-            'cr_personal_extra',
-            'cr_survey',
-            'guarantee_vehicles',
-            'guarantee_certifications',
-            'credits' => fn ($q) => $q->with(['schedules', 'collaterals']),
-        ])->where('ORDER_NUMBER', $orderNumber)->first();
+        return M_CrApplication::query()
+            ->select([
+                'ID',
+                'CR_SURVEY_ID',
+                'BRANCH',
+                'ORDER_NUMBER',
+                'SUBMISSION_VALUE',
+                'INSTALLMENT',
+                'INSTALLMENT_TYPE',
+                'TENOR',
+                'POKOK_PEMBAYARAN',
+                'OPT_PERIODE',
+            ])
+            ->with([
+                'cr_personal' => fn($q) => $q->select([
+                    'ID',
+                    'APPLICATION_ID',
+                    'NAME',
+                    'ID_NUMBER',
+                    'KK',
+                    'ADDRESS',
+                    'RT',
+                    'RW',
+                    'PROVINCE',
+                    'CITY',
+                    'KELURAHAN',
+                    'KECAMATAN',
+                    'ZIP_CODE',
+                ]),
+
+                'cr_guarantors',
+
+                'cr_spouse' => fn($q) => $q->select([
+                    'ID',
+                    'APPLICATION_ID',
+                    'NAME',
+                    'BIRTHPLACE',
+                    'BIRTHDATE',
+                    'OCCUPATION',
+                    'ADDRESS',
+                ]),
+
+                'cr_oder',
+
+                'cr_personal_extra',
+
+                'cr_survey',
+
+                'guarantee_vehicles',
+
+                'guarantee_certifications',
+
+                'getKaposByBranch' => fn($q) => $q
+                    ->select([
+                        'ID',
+                        'NAME',
+                        'ADDRESS',
+                        'CITY',
+                    ])
+                    ->with([
+                        'getKapos' => fn($q) => $q->select([
+                            'id',
+                            'branch_id',
+                            'fullname',
+                            'position',
+                            'no_ktp',
+                            'alamat',
+                        ]),
+                    ]),
+
+                'credits' => fn($q) => $q
+                    ->select([
+                        'ID',
+                        'ORDER_NUMBER',
+                        'LOAN_NUMBER',
+                        'CREATED_AT',
+                        'INSTALLMENT_DATE',
+                        'END_DATE',
+                    ])
+                    ->with([
+                        'schedules' => fn($q) => $q->select([
+                            'row_id',
+                            'ID',
+                            'LOAN_NUMBER',
+                            'PAYMENT_DATE',
+                            'PRINCIPAL',
+                            'INTEREST',
+                            'INSTALLMENT',
+                            'PRINCIPAL_REMAINS',
+                        ]),
+
+                        'collaterals',
+                    ]),
+            ])
+            ->where('ORDER_NUMBER', $orderNumber)
+            ->first();
     }
 
     public function findApplicationByOrderNumber(string $orderNumber): ?M_CrApplication
