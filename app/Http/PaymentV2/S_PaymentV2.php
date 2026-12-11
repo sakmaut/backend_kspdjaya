@@ -680,13 +680,13 @@ class S_PaymentV2
         }
 
         foreach ($byLoanSchedules as $loan => $dates) {
-            M_CreditSchedule::where('LOAN_NUMBER', $loan)
+            M_CreditSchedule::where('LOAN_NUMBER', (string) $loan)
                 ->whereIn('PAYMENT_DATE', array_unique($dates))
                 ->update(['PAID_FLAG' => 'PENDING']);
         }
 
         foreach ($byLoanArrears as $loan => $dates) {
-            M_Arrears::where('LOAN_NUMBER', $loan)
+            M_Arrears::where('LOAN_NUMBER', (string) $loan)
                 ->whereIn('START_DATE', array_unique($dates))
                 ->where('STATUS_REC', 'A')
                 ->update(['STATUS_REC' => 'PENDING']);
@@ -700,7 +700,7 @@ class S_PaymentV2
         string $noInv,
         bool $isApproval = false
     ): void {
-        $loanNumbers = collect($rows)->pluck('loan_number')->filter()->unique()->values()->all();
+        $loanNumbers = collect($rows)->pluck('loan_number')->filter()->map(fn($v) => (string) $v)->unique()->values()->all();
         if (empty($loanNumbers)) {
             return;
         }
@@ -794,7 +794,8 @@ class S_PaymentV2
         }
 
         foreach ($creditTotals as $loanNumber => $tot) {
-            $credit = $credits->get($loanNumber);
+            $loanStr = (string) $loanNumber;
+            $credit = $credits->get($loanStr);
             if ($credit && ($tot['p'] + $tot['i'] + $tot['d'] + $tot['dd']) != 0.0) {
                 $this->creditLedger->applyPayment(
                     $credit,
@@ -806,7 +807,7 @@ class S_PaymentV2
                     $tot['dd']
                 );
             }
-            $this->creditLedger->refreshInstallmentStatus($loanNumber);
+            $this->creditLedger->refreshInstallmentStatus($loanStr);
         }
     }
 
