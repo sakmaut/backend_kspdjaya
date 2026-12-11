@@ -506,7 +506,6 @@ class CrAppilcationController extends Controller
             return;
         }
 
-        // Calculate admin fee data (recreate request object to pass to fee())
         $feeRequest = new Request([
             'plafond'         => $submissionValue,
             'jenis_angsuran'  => $creditType,
@@ -515,7 +514,6 @@ class CrAppilcationController extends Controller
 
         $feeData = $this->adminfee->fee($feeRequest)->getData(true);
 
-        // Assign fee-related fields
         $fields = array_merge($fields, [
             'INSTALLMENT'              => $feeData['angsuran']      ?? 0,
             'EFF_RATE'                 => $feeData['eff_rate']      ?? 0,
@@ -888,7 +886,9 @@ class CrAppilcationController extends Controller
                     'EFF_RATE' => $fee->eff_rate ?? 0,
                     'INTEREST_RATE' => $fee->suku_bunga ?? 0,
                     'TOTAL_INTEREST' => $fee->total_bunga ?? 0,
-                    'POKOK_PEMBAYARAN' => ($fee->total ?? 0) + ($check_survey_id->plafond ?? 0),
+                    'POKOK_PEMBAYARAN' => strtolower((string) $check_survey_id->jenis_angsuran) === 'bunga_menurun'
+                        ? ($check_survey_id->plafond ?? 0)
+                        : ($fee->total ?? 0) + ($check_survey_id->plafond ?? 0),
                     'TOTAL_ADMIN' => $fee->total_admin ?? 0,
                     'VERSION' => 1,
                     'CREATE_DATE' => Carbon::now()->format('Y-m-d'),
