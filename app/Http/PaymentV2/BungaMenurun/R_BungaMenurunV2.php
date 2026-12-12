@@ -13,6 +13,11 @@ class R_BungaMenurunV2
 
     public function resolveRate(M_Credit $credit): float
     {
+        $creditInterestRate = (float) ($credit->INTEREST_RATE ?? 0);
+        if ($creditInterestRate > 0) {
+            return $creditInterestRate > 1 ? $creditInterestRate / 100 : $creditInterestRate;
+        }
+
         $plafond = (float) ($credit->PCPL_ORI ?? 0);
         $tenor = (int) ($credit->PERIOD ?? $credit->INSTALLMENT_COUNT ?? 0);
 

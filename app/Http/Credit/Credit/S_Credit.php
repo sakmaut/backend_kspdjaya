@@ -299,6 +299,7 @@ class S_Credit
             'INSTALLMENT' => $data->INSTALLMENT,
             'FLAT_RATE' => $data->FLAT_RATE ?? null,
             'EFF_RATE' => $data->EFF_RATE ?? null,
+            'INTEREST_RATE' => $data->INTEREST_RATE ?? 0,
             'TOTAL_ADMIN' => $data->TOTAL_ADMIN ?? 0,
             'PENALTY_RATE' => '5',
             'VERSION' => 1,
