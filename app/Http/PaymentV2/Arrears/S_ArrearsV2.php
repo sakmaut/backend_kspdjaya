@@ -36,6 +36,11 @@ class S_ArrearsV2
     public function restorePendingOnReject(string $loanNumber, Collection $details, array $dates, bool $isPelunasanType): void
     {
         $arrearsByDate = $this->repository->getPendingByDatesKeyed($loanNumber, $dates);
+        $schedulesByDate = M_CreditSchedule::where('LOAN_NUMBER', (string) $loanNumber)
+            ->whereIn('PAYMENT_DATE', $dates)
+            ->get()
+            ->keyBy(fn($s) => Carbon::parse($s->PAYMENT_DATE)->format('Y-m-d'));
+
         $now = Carbon::now('Asia/Jakarta');
 
         foreach ($details as $res) {
@@ -45,19 +50,27 @@ class S_ArrearsV2
                 continue;
             }
 
-            $installment = (float) ($res['installment'] ?? 0);
-            $denda = (float) ($res['denda'] ?? 0);
-            $calcPenalty = calculateArrears($installment, $tgl);
+            $schedule = $schedulesByDate->get($tgl);
+            $isAlreadyPaid = strtoupper((string) ($schedule->PAID_FLAG ?? '')) === 'PAID'
+                || strtoupper((string) ($res['flag'] ?? '')) === 'PAID';
 
-            $pastDuePenalty = $isPelunasanType
-                ? ($installment != 0.0 ? $calcPenalty : $denda)
-                : (($res['flag'] ?? '') === 'PAID' ? $denda : $calcPenalty);
-
-            $arrear->update([
+            $updateData = [
                 'STATUS_REC' => 'A',
-                'PAST_DUE_PENALTY' => $pastDuePenalty,
                 'UPDATED_AT' => $now,
-            ]);
+            ];
+
+            // Only recalculate penalty when the installment is NOT already PAID
+            if (!$isAlreadyPaid) {
+                $installment = (float) ($res['installment'] ?? 0);
+                $denda = (float) ($res['denda'] ?? 0);
+                $calcPenalty = $installment != 0.0 ? calculateArrears($installment, $tgl) : $denda;
+
+                $updateData['PAST_DUE_PENALTY'] = $isPelunasanType
+                    ? ($installment != 0.0 ? $calcPenalty : ($denda > 0.0 ? $denda : (float) $arrear->PAST_DUE_PENALTY))
+                    : $calcPenalty;
+            }
+
+            $arrear->update($updateData);
         }
     }
 
