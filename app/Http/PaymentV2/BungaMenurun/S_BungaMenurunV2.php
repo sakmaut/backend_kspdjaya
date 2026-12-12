@@ -2,6 +2,8 @@
 
 namespace App\Http\PaymentV2\BungaMenurun;
 
+use App\Http\Controllers\Payment\Model\M_ArrearsBefore;
+use App\Http\Controllers\Payment\Model\M_CreditScheduleBefore;
 use App\Http\Controllers\Payment\Service\S_ArrearsBefore;
 use App\Http\Controllers\Payment\Service\S_CreditBefore;
 use App\Http\Controllers\Payment\Service\S_CreditScheduleBefore;
@@ -143,6 +145,7 @@ class S_BungaMenurunV2
 
         $activeArrears = $this->arrearsService->getByLoan($loanNumber, ['A', 'PENDING']);
 
+        $paymentsBuffer = [];
         $paymentDetailsBuffer = [];
         $today = date('Y-m-d');
 
@@ -160,8 +163,13 @@ class S_BungaMenurunV2
                 $detail,
                 $kwitansi,
                 $today,
+                $paymentsBuffer,
                 $paymentDetailsBuffer
             );
+        }
+
+        if (!empty($paymentsBuffer)) {
+            M_Payment::insert($paymentsBuffer);
         }
 
         if (!empty($paymentDetailsBuffer)) {
@@ -234,8 +242,10 @@ class S_BungaMenurunV2
         }
 
         M_CreditSchedule::where('LOAN_NUMBER', $loanNumber)->delete();
+        $scheduleRestoreRows = [];
         foreach ($scheduleBefore as $value) {
-            M_CreditSchedule::create([
+            $scheduleRestoreRows[] = [
+                'ID' => Uuid::uuid7()->toString(),
                 'LOAN_NUMBER' => $value['LOAN_NUMBER'],
                 'INSTALLMENT_COUNT' => $value['INSTALLMENT_COUNT'],
                 'PAYMENT_DATE' => $value['PAYMENT_DATE'],
@@ -250,12 +260,17 @@ class S_BungaMenurunV2
                 'INSUFFICIENT_PAYMENT' => $value['INSUFFICIENT_PAYMENT'] ?? 0,
                 'PAYMENT_VALUE' => $value['PAYMENT_VALUE'] ?? 0,
                 'PAID_FLAG' => $value['PAID_FLAG'],
-            ]);
+            ];
+        }
+        if (!empty($scheduleRestoreRows)) {
+            M_CreditSchedule::insert($scheduleRestoreRows);
         }
 
         M_Arrears::where('LOAN_NUMBER', $loanNumber)->delete();
+        $arrearsRestoreRows = [];
         foreach ($arrearsBefore as $details) {
-            M_Arrears::create([
+            $arrearsRestoreRows[] = [
+                'ID' => Uuid::uuid7()->toString(),
                 'STATUS_REC' => $details['STATUS_REC'],
                 'LOAN_NUMBER' => $details['LOAN_NUMBER'],
                 'START_DATE' => $details['START_DATE'],
@@ -273,7 +288,10 @@ class S_BungaMenurunV2
                 'TRNS_CODE' => $details['TRNS_CODE'],
                 'CREATED_AT' => $details['CREATED_AT'],
                 'UPDATED_AT' => $details['UPDATED_AT'],
-            ]);
+            ];
+        }
+        if (!empty($arrearsRestoreRows)) {
+            M_Arrears::insert($arrearsRestoreRows);
         }
     }
 
@@ -370,12 +388,62 @@ class S_BungaMenurunV2
 
     protected function captureSnapshot(M_Credit $credit, $schedules, $arrears, string $noInv): void
     {
-        foreach ($schedules as $schedule) {
-            $this->s_creditScheduleBefore->created($schedule, $noInv);
+        $createdBy = request()->user()->id ?? null;
+
+        $scheduleRows = [];
+        foreach ($schedules as $data) {
+            $scheduleRows[] = [
+                'ID' => Uuid::uuid7()->toString(),
+                'NO_INVOICE' => $noInv,
+                'LOAN_NUMBER' => $data->LOAN_NUMBER ?? '',
+                'INSTALLMENT_COUNT' => $data->INSTALLMENT_COUNT ?? 0,
+                'PAYMENT_DATE' => $data->PAYMENT_DATE ?? null,
+                'PRINCIPAL' => $data->PRINCIPAL ?? 0,
+                'INTEREST' => $data->INTEREST ?? 0,
+                'INSTALLMENT' => $data->INSTALLMENT ?? 0,
+                'PRINCIPAL_REMAINS' => $data->PRINCIPAL_REMAINS ?? 0,
+                'PAYMENT_VALUE_PRINCIPAL' => $data->PAYMENT_VALUE_PRINCIPAL ?? 0,
+                'PAYMENT_VALUE_INTEREST' => $data->PAYMENT_VALUE_INTEREST ?? 0,
+                'DISCOUNT_PRINCIPAL' => $data->DISCOUNT_PRINCIPAL ?? 0,
+                'DISCOUNT_INTEREST' => $data->DISCOUNT_INTEREST ?? 0,
+                'INSUFFICIENT_PAYMENT' => $data->INSUFFICIENT_PAYMENT ?? 0,
+                'PAYMENT_VALUE' => $data->PAYMENT_VALUE ?? 0,
+                'PAID_FLAG' => $data->PAID_FLAG ?? '',
+                'CREATED_BY' => $createdBy,
+            ];
         }
-        foreach ($arrears as $arrear) {
-            $this->s_arrearsBefore->created($arrear, $noInv);
+        if (!empty($scheduleRows)) {
+            M_CreditScheduleBefore::insert($scheduleRows);
         }
+
+        $arrearRows = [];
+        foreach ($arrears as $data) {
+            $arrearRows[] = [
+                'ID' => Uuid::uuid7()->toString(),
+                'NO_INVOICE' => $noInv,
+                'STATUS_REC' => $data->STATUS_REC,
+                'LOAN_NUMBER' => $data->LOAN_NUMBER,
+                'START_DATE' => $data->START_DATE,
+                'END_DATE' => $data->END_DATE,
+                'PAST_DUE_PCPL' => $data->PAST_DUE_PCPL,
+                'PAST_DUE_INTRST' => $data->PAST_DUE_INTRST,
+                'PAST_DUE_PENALTY' => $data->PAST_DUE_PENALTY,
+                'PAID_PCPL' => $data->PAID_PCPL,
+                'PAID_INT' => $data->PAID_INT,
+                'PAID_PENALTY' => $data->PAID_PENALTY,
+                'WOFF_PCPL' => $data->WOFF_PCPL,
+                'WOFF_INT' => $data->WOFF_INT,
+                'WOFF_PENALTY' => $data->WOFF_PENALTY,
+                'PENALTY_RATE' => $data->PENALTY_RATE,
+                'TRNS_CODE' => $data->TRNS_CODE,
+                'CREATED_AT' => $data->CREATED_AT,
+                'UPDATED_AT' => $data->UPDATED_AT,
+            ];
+        }
+        if (!empty($arrearRows)) {
+            M_ArrearsBefore::insert($arrearRows);
+        }
+
         $this->s_creditBefore->created($credit, $noInv);
     }
 
@@ -411,6 +479,7 @@ class S_BungaMenurunV2
         $detail,
         M_Kwitansi $kwitansi,
         string $today,
+        array &$paymentsBuffer,
         array &$paymentDetailsBuffer
     ): void {
         $principalDetail = (float) $detail['principal'];
@@ -464,7 +533,7 @@ class S_BungaMenurunV2
 
         if ($totalPaid > 0 || $insufficient == 0.0) {
             $uid = Uuid::uuid7()->toString();
-            M_Payment::create([
+            $paymentsBuffer[] = [
                 'ID' => $uid,
                 'ACC_KEY' => 'angsuran',
                 'STTS_RCRD' => 'PAID',
@@ -485,7 +554,7 @@ class S_BungaMenurunV2
                 'AUTH_BY' => $request->user()->fullname ?? '',
                 'AUTH_DATE' => now(),
                 'ARREARS_ID' => '',
-            ]);
+            ];
 
             if ($paidPrincipal != 0.0) {
                 $paymentDetailsBuffer[] = ['ID' => Uuid::uuid7()->toString(), 'PAYMENT_ID' => $uid, 'ACC_KEYS' => 'ANGSURAN_POKOK', 'ORIGINAL_AMOUNT' => $paidPrincipal];

@@ -243,6 +243,7 @@ class S_PaymentV2
         $arrearsByLoanDate = $this->arrearsService->getByLoansKeyed($loanNumbers);
 
         $isDiscount = strtolower((string) $request->diskon_flag) === 'ya' && !empty($request->diskon_flag);
+        $paymentsBuffer = [];
         $paymentDetailsBuffer = [];
         $creditTotals = [];
 
@@ -298,7 +299,7 @@ class S_PaymentV2
                     ? (($res['flag'] ?? '') === 'PAID' ? 'angsuran_denda' : ($res['bayar_denda'] != 0 ? 'angsuran_denda' : 'angsuran'))
                     : (($res['flag'] ?? '') === 'PAID' ? 'angsuran_denda' : ($request->pembayaran ?? ''));
 
-                M_Payment::create([
+                $paymentsBuffer[] = [
                     'ID' => $uid,
                     'ACC_KEY' => $accKey,
                     'STTS_RCRD' => 'PAID',
@@ -320,8 +321,12 @@ class S_PaymentV2
                     'AUTH_DATE' => now(),
                     'ARREARS_ID' => $res['id_arrear'] ?? '',
                     'BANK_NAME' => round(microtime(true) * 1000),
-                ]);
+                ];
             }
+        }
+
+        if (!empty($paymentsBuffer)) {
+            M_Payment::insert($paymentsBuffer);
         }
 
         if (!empty($paymentDetailsBuffer)) {

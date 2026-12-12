@@ -97,6 +97,7 @@ class S_PelunasanV2
 
         $schedulesByDate = M_CreditSchedule::where('LOAN_NUMBER', $loanNumber)->get()->keyBy('PAYMENT_DATE');
         $arrearsByDate = $this->arrearsService->getByLoan($loanNumber)->keyBy('START_DATE');
+        $paymentsBuffer = [];
         $paymentDetailsBuffer = [];
         $now = Carbon::now('Asia/Jakarta');
 
@@ -145,7 +146,7 @@ class S_PelunasanV2
                 + (float) ($res['diskon_bunga'] ?? 0)
                 + (float) ($res['diskon_denda'] ?? 0);
 
-            M_Payment::create([
+            $paymentsBuffer[] = [
                 'ID' => $uid,
                 'ACC_KEY' => 'Pelunasan Angsuran Ke-' . ($res['angsuran_ke'] ?? ''),
                 'STTS_RCRD' => $status,
@@ -162,7 +163,7 @@ class S_PelunasanV2
                 'USER_ID' => $kwitansi->CREATED_BY ?? $request->user()->id,
                 'AUTH_BY' => $request->user()->fullname ?? '',
                 'AUTH_DATE' => $now,
-            ]);
+            ];
 
             foreach (['BAYAR_POKOK', 'BAYAR_BUNGA', 'BAYAR_DENDA', 'DISKON_POKOK', 'DISKON_BUNGA', 'DISKON_DENDA'] as $type) {
                 $amt = (float) ($res[strtolower($type)] ?? 0);
@@ -201,6 +202,10 @@ class S_PelunasanV2
             $ttlDiscPokok += (float) ($res['diskon_pokok'] ?? 0);
             $ttlDiscBunga += (float) ($res['diskon_bunga'] ?? 0);
             $ttlDiscDenda += (float) ($res['diskon_denda'] ?? 0);
+        }
+
+        if (!empty($paymentsBuffer)) {
+            M_Payment::insert($paymentsBuffer);
         }
 
         if (!empty($paymentDetailsBuffer)) {
