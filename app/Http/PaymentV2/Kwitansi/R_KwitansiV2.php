@@ -2,7 +2,6 @@
 
 namespace App\Http\PaymentV2\Kwitansi;
 
-use App\Http\Resources\R_Kwitansi;
 use App\Models\M_Kwitansi;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -64,7 +63,7 @@ class R_KwitansiV2
             $query->where('NAMA', 'like', "%{$nama}%");
         }
 
-        return R_Kwitansi::collection($query->get());
+        return Rs_KwitansiV2::collection($query->get());
     }
 
     protected function cleanParam(mixed $value): ?string
@@ -112,7 +111,7 @@ class R_KwitansiV2
 
         $limit = (int) ($request->query('limit', 50));
 
-        return R_Kwitansi::collection($query->limit($limit)->get());
+        return Rs_KwitansiV2::collection($query->limit($limit)->get());
     }
 
     public function findByInvoice(string $noInvoice, bool $lockForUpdate = false): ?M_Kwitansi
