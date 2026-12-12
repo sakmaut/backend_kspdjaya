@@ -44,6 +44,7 @@ use App\Http\Master\MsRateRanges\C_MsRateRanges;
 use App\Http\PaymentV2\BungaMenurun\C_BungaMenurunV2;
 use App\Http\PaymentV2\Payment\C_PaymentV2;
 use App\Http\PaymentV2\Pelunasan\C_PelunasanV2;
+use App\Http\Report\StrukturCredit\C_StrukturCredit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -189,7 +190,8 @@ Route::middleware(['auth:sanctum', 'time.access'])->group(function () {
 
     //Report
     Route::get('creditReport/{id}', [ReportController::class, 'pinjaman']);
-    Route::get('strukturCredit/{id}', [ReportController::class, 'strukturCredit']);
+    // Route::get('strukturCredit/{id}', [ReportController::class, 'strukturCredit']);
+    Route::get('strukturCredit/{id}', [C_StrukturCredit::class, 'show']);
     Route::get('customerReport/{id}', [ReportController::class, 'debitur']);
     Route::get('collateralReport/{id}', [ReportController::class, 'jaminan']);
     Route::get('paymentReport/{id}', [ReportController::class, 'pembayaran']);
