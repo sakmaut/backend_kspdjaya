@@ -20,6 +20,15 @@ class C_PaymentV2 extends Controller
         protected ExceptionHandling $log
     ) {}
 
+    public function index(Request $request)
+    {
+        try {
+            return response()->json($this->kwitansiService->getPaymentList($request), 200);
+        } catch (Exception $e) {
+            return $this->log->logError($e, $request);
+        }
+    }
+
     public function cancelList(Request $request)
     {
         try {

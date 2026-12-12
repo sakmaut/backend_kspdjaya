@@ -21,6 +21,11 @@ class S_KwitansiV2
         protected R_KwitansiV2 $repository
     ) {}
 
+    public function getPaymentList(Request $request)
+    {
+        return $this->repository->getPaymentList($request);
+    }
+
     public function getCancelList(Request $request)
     {
         return $this->repository->getCancelList($request);
