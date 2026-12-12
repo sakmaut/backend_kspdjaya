@@ -663,89 +663,86 @@ class S_PokokSebagian
         }
     }
 
-    private function updateCreditStatus($request, $credit, $loanNumber, $details)
-    {
-        $total_bayar_pokok = $request->BAYAR_POKOK ?: $details->sum(fn($item) => (float) $item['bayar_pokok']);
-        $total_bayar_bunga = $request->BAYAR_BUNGA ?: $details->sum(fn($item) => (float) $item['bayar_bunga']);
-        $total_bayar_denda = $request->BAYAR_DENDA ?: $details->sum(fn($item) => (float) $item['bayar_denda']);
-
-        $allPaid = M_CreditSchedule::where('LOAN_NUMBER', $loanNumber)
-            ->where(
-                fn($query) =>
-                $query->where('PAID_FLAG', '!=', 'PAID')
-                    ->orWhereNull('PAID_FLAG')
-            )->count();
-
-        $totalInterest = M_CreditSchedule::where('LOAN_NUMBER', $loanNumber)->sum('INTEREST');
-
-        $totalOriginal = $credit->PCPL_ORI + $credit->INTRST_ORI;
-        $totalPaid = $credit->PAID_PRINCIPAL + $credit->PAID_INTEREST;
-
-        $credit->update([
-            'INTRST_ORI' => $totalInterest ?? 0,
-            'STATUS_REC' => ($totalOriginal == $totalPaid && $credit->arrears->isEmpty() || $allPaid == 0) ? 'PT' : $credit->STATUS_REC,
-            'STATUS'     => ($totalOriginal == $totalPaid && $credit->arrears->isEmpty() || $allPaid == 0) ? 'D'  : $credit->STATUS,
-            'PAID_PRINCIPAL' => $credit->PAID_PRINCIPAL + $total_bayar_pokok,
-            'PAID_INTEREST'  => $credit->PAID_INTEREST + $total_bayar_bunga,
-            'PAID_PENALTY'   => $credit->PAID_PENALTY + $total_bayar_denda,
-        ]);
-    }
-
     // private function updateCreditStatus($request, $credit, $loanNumber, $details)
     // {
-    //     $total_bayar_pokok = $request->BAYAR_POKOK
-    //         ?: $details->sum(fn($item) => (float) $item['bayar_pokok']);
-
-    //     $total_bayar_bunga = $request->BAYAR_BUNGA
-    //         ?: $details->sum(fn($item) => (float) $item['bayar_bunga']);
-
-    //     $total_bayar_denda = $request->BAYAR_DENDA
-    //         ?: $details->sum(fn($item) => (float) $item['bayar_denda']);
+    //     $total_bayar_pokok = $request->BAYAR_POKOK ?: $details->sum(fn($item) => (float) $item['bayar_pokok']);
+    //     $total_bayar_bunga = $request->BAYAR_BUNGA ?: $details->sum(fn($item) => (float) $item['bayar_bunga']);
+    //     $total_bayar_denda = $request->BAYAR_DENDA ?: $details->sum(fn($item) => (float) $item['bayar_denda']);
 
     //     $allPaid = M_CreditSchedule::where('LOAN_NUMBER', $loanNumber)
-    //         ->where(function ($query) {
+    //         ->where(
+    //             fn($query) =>
     //             $query->where('PAID_FLAG', '!=', 'PAID')
-    //                 ->orWhereNull('PAID_FLAG');
-    //         })
-    //         ->count();
+    //                 ->orWhereNull('PAID_FLAG')
+    //         )->count();
 
-    //     $allPaidArrears = M_Arrears::where('LOAN_NUMBER', $loanNumber)
-    //         ->where(function ($query) {
-    //             $query->where('STATUS_REC', '!=', 'A')
-    //                 ->orWhereNull('STATUS_REC');
-    //         })
-    //         ->count();
+    //     $totalInterest = M_CreditSchedule::where('LOAN_NUMBER', $loanNumber)->sum('INTEREST');
 
-    //     $totalInterest = M_CreditSchedule::where('LOAN_NUMBER', $loanNumber)
-    //         ->sum('INTEREST');
-
-    //     $totalOriginal = (float) $credit->PCPL_ORI + (float) $credit->INTRST_ORI;
-
-    //     $totalPaid = (float) $credit->PAID_PRINCIPAL
-    //         + (float) $credit->PAID_INTEREST
-    //         + (float) $total_bayar_pokok
-    //         + (float) $total_bayar_bunga;
-
-    //     $isFullyPaid = (
-    //         $totalOriginal <= $totalPaid
-    //         && $allPaid == 0
-    //         && $allPaidArrears == 0
-    //     );
+    //     $totalOriginal = $credit->PCPL_ORI + $credit->INTRST_ORI;
+    //     $totalPaid = $credit->PAID_PRINCIPAL + $credit->PAID_INTEREST;
 
     //     $credit->update([
     //         'INTRST_ORI' => $totalInterest ?? 0,
-
-    //         'STATUS_REC' => $isFullyPaid ? 'PT' : $credit->STATUS_REC,
-
-    //         'STATUS' => $isFullyPaid ? 'D' : $credit->STATUS,
-
-    //         'PAID_PRINCIPAL' => (float) $credit->PAID_PRINCIPAL + $total_bayar_pokok,
-
-    //         'PAID_INTEREST' => (float) $credit->PAID_INTEREST + $total_bayar_bunga,
-
-    //         'PAID_PENALTY' => (float) $credit->PAID_PENALTY + $total_bayar_denda,
+    //         'STATUS_REC' => ($totalOriginal == $totalPaid && $credit->arrears->isEmpty() || $allPaid == 0) ? 'PT' : $credit->STATUS_REC,
+    //         'STATUS'     => ($totalOriginal == $totalPaid && $credit->arrears->isEmpty() || $allPaid == 0) ? 'D'  : $credit->STATUS,
+    //         'PAID_PRINCIPAL' => $credit->PAID_PRINCIPAL + $total_bayar_pokok,
+    //         'PAID_INTEREST'  => $credit->PAID_INTEREST + $total_bayar_bunga,
+    //         'PAID_PENALTY'   => $credit->PAID_PENALTY + $total_bayar_denda,
     //     ]);
     // }
+
+    private function updateCreditStatus($request, $credit, $loanNumber, $details)
+    {
+        $total_bayar_pokok = $request->BAYAR_POKOK
+            ?: $details->sum(fn($item) => (float) $item['bayar_pokok']);
+
+        $total_bayar_bunga = $request->BAYAR_BUNGA
+            ?: $details->sum(fn($item) => (float) $item['bayar_bunga']);
+
+        $total_bayar_denda = $request->BAYAR_DENDA
+            ?: $details->sum(fn($item) => (float) $item['bayar_denda']);
+
+        $allPaid = M_CreditSchedule::where('LOAN_NUMBER', $loanNumber)
+            ->where(function ($query) {
+                $query->where('PAID_FLAG', '!=', 'PAID')
+                    ->orWhereNull('PAID_FLAG');
+            })
+            ->count();
+
+        $allPaidArrears = M_Arrears::where('LOAN_NUMBER', $loanNumber)
+                        ->where('STATUS_REC', 'A')
+                        ->count();
+
+        $totalInterest = M_CreditSchedule::where('LOAN_NUMBER', $loanNumber)
+            ->sum('INTEREST');
+
+        $totalOriginal = (float) $credit->PCPL_ORI + (float) $credit->INTRST_ORI;
+
+        $totalPaid = (float) $credit->PAID_PRINCIPAL
+            + (float) $credit->PAID_INTEREST
+            + (float) $total_bayar_pokok
+            + (float) $total_bayar_bunga;
+
+        $isFullyPaid = (
+            $totalOriginal <= $totalPaid
+            && $allPaid == 0
+            && $allPaidArrears == 0
+        );
+
+        $credit->update([
+            'INTRST_ORI' => $totalInterest ?? 0,
+
+            'STATUS_REC' => $isFullyPaid ? 'PT' : $credit->STATUS_REC,
+
+            'STATUS' => $isFullyPaid ? 'D' : $credit->STATUS,
+
+            'PAID_PRINCIPAL' => (float) $credit->PAID_PRINCIPAL + $total_bayar_pokok,
+
+            'PAID_INTEREST' => (float) $credit->PAID_INTEREST + $total_bayar_bunga,
+
+            'PAID_PENALTY' => (float) $credit->PAID_PENALTY + $total_bayar_denda,
+        ]);
+    }
 
     private function updateCreditStatusFlagDiskon($request, $credit)
     {
