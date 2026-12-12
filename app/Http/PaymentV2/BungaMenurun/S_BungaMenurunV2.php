@@ -139,15 +139,16 @@ class S_BungaMenurunV2
 
         $schedulesByKey = M_CreditSchedule::where('LOAN_NUMBER', $loanNumber)
             ->get()
-            ->keyBy(fn($s) => $s->INSTALLMENT_COUNT . '|' . $s->PAYMENT_DATE);
+            ->keyBy(fn($s) => (int) $s->INSTALLMENT_COUNT . '|' . Carbon::parse($s->PAYMENT_DATE)->format('Y-m-d'));
 
-        $arrearsByDate = $this->arrearsService->getByLoan($loanNumber, ['A', 'PENDING'])->keyBy('START_DATE');
+        $activeArrears = $this->arrearsService->getByLoan($loanNumber, ['A', 'PENDING']);
 
         $paymentDetailsBuffer = [];
         $today = date('Y-m-d');
 
         foreach ($details as $detail) {
-            $schedule = $schedulesByKey->get($detail['angsuran_ke'] . '|' . $detail['tgl_angsuran']);
+            $detailDate = Carbon::parse($detail['tgl_angsuran'])->format('Y-m-d');
+            $schedule = $schedulesByKey->get((int) $detail['angsuran_ke'] . '|' . $detailDate);
             if (!$schedule) {
                 throw new Exception("Credit schedule not found for angsuran ke-{$detail['angsuran_ke']}");
             }
@@ -155,7 +156,7 @@ class S_BungaMenurunV2
             $this->applyDetail(
                 $request,
                 $schedule,
-                $arrearsByDate->get($detail['tgl_angsuran']),
+                null,
                 $detail,
                 $kwitansi,
                 $today,
@@ -173,6 +174,10 @@ class S_BungaMenurunV2
         $discPokok = (float) ($request->DISKON_POKOK ?: $details->sum(fn($d) => (float) $d['diskon_pokok']));
         $discBunga = (float) ($request->DISKON_BUNGA ?: $details->sum(fn($d) => (float) $d['diskon_bunga']));
         $discDenda = (float) ($request->DISKON_DENDA ?: $details->sum(fn($d) => (float) $d['diskon_denda']));
+
+        // Distribute penalty & discount FIFO across all active/pending arrears
+        // (handles mismatched START_DATE vs PAYMENT_DATE and duplicate START_DATE rows)
+        $this->arrearsService->distributeDecliningPenalties($activeArrears, $totalDenda, $discDenda);
 
         $isDiscountMode = filter_var($request->FLAG_DISKON, FILTER_VALIDATE_BOOLEAN)
             || strtoupper((string) $kwitansi->DISKON_FLAG) === 'YA'
