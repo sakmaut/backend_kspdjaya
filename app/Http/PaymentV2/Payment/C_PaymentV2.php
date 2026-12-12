@@ -1,28 +1,29 @@
 <?php
 
-namespace App\Http\PaymentV2;
+namespace App\Http\PaymentV2\Payment;
 
 use App\Http\Controllers\Component\ExceptionHandling;
 use App\Http\Controllers\Controller;
+use App\Http\PaymentV2\Kwitansi\S_KwitansiV2;
 use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 /**
- * V2 Controller for regular payment, approval, and cancel (replaces PaymentController).
+ * V2 Controller for regular payment, approval, cancel, and cancel list.
  */
 class C_PaymentV2 extends Controller
 {
     public function __construct(
         protected S_PaymentV2 $service,
-        protected R_PaymentV2 $repository,
+        protected S_KwitansiV2 $kwitansiService,
         protected ExceptionHandling $log
     ) {}
 
     public function cancelList(Request $request)
     {
         try {
-            return response()->json($this->repository->getCancelList($request), 200);
+            return response()->json($this->kwitansiService->getCancelList($request), 200);
         } catch (Exception $e) {
             return $this->log->logError($e, $request);
         }

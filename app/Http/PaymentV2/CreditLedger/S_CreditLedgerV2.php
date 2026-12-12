@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\PaymentV2;
+namespace App\Http\PaymentV2\CreditLedger;
 
 use App\Enums\CreditStatus;
 use App\Models\M_Arrears;
@@ -64,16 +64,16 @@ class S_CreditLedgerV2
 
     public function refreshInstallmentStatus(string $loanNumber): void
     {
-        $credit = M_Credit::where('LOAN_NUMBER', $loanNumber)->first();
+        $credit = M_Credit::where('LOAN_NUMBER', (string) $loanNumber)->first();
         if (!$credit) {
             return;
         }
 
-        $unpaidSchedules = M_CreditSchedule::where('LOAN_NUMBER', $loanNumber)
+        $unpaidSchedules = M_CreditSchedule::where('LOAN_NUMBER', (string) $loanNumber)
             ->where(fn($q) => $q->whereNull('PAID_FLAG')->orWhere('PAID_FLAG', '!=', 'PAID'))
             ->count();
 
-        $activeArrears = M_Arrears::where('LOAN_NUMBER', $loanNumber)
+        $activeArrears = M_Arrears::where('LOAN_NUMBER', (string) $loanNumber)
             ->whereIn('STATUS_REC', ['A', 'PENDING'])
             ->count();
 
@@ -87,11 +87,11 @@ class S_CreditLedgerV2
 
     public function isLoanFullySettled(M_Credit $credit, float $addedPrincipal = 0, float $addedInterest = 0): bool
     {
-        $unpaidSchedules = M_CreditSchedule::where('LOAN_NUMBER', $credit->LOAN_NUMBER)
+        $unpaidSchedules = M_CreditSchedule::where('LOAN_NUMBER', (string) $credit->LOAN_NUMBER)
             ->where(fn($q) => $q->whereNull('PAID_FLAG')->orWhere('PAID_FLAG', '!=', 'PAID'))
             ->count();
 
-        $activeArrears = M_Arrears::where('LOAN_NUMBER', $credit->LOAN_NUMBER)
+        $activeArrears = M_Arrears::where('LOAN_NUMBER', (string) $credit->LOAN_NUMBER)
             ->whereIn('STATUS_REC', ['A', 'PENDING'])
             ->count();
 
@@ -136,7 +136,7 @@ class S_CreditLedgerV2
             return;
         }
 
-        if (M_CrBlacklist::where('LOAN_NUMBER', $credit->LOAN_NUMBER)->exists()) {
+        if (M_CrBlacklist::where('LOAN_NUMBER', (string) $credit->LOAN_NUMBER)->exists()) {
             return;
         }
 
@@ -147,7 +147,7 @@ class S_CreditLedgerV2
 
         M_CrBlacklist::create([
             'ID' => Uuid::uuid7()->toString(),
-            'LOAN_NUMBER' => $credit->LOAN_NUMBER,
+            'LOAN_NUMBER' => (string) $credit->LOAN_NUMBER,
             'KTP' => $customer->ID_NUMBER ?? null,
             'KK' => $customer->KK_NUMBER ?? null,
             'PERSON' => 'SYSTEM',

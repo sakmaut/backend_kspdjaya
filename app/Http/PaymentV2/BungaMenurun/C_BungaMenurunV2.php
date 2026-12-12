@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Http\PaymentV2;
+namespace App\Http\PaymentV2\BungaMenurun;
 
 use App\Http\Controllers\Component\ExceptionHandling;
 use App\Http\Controllers\Controller;
@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 class C_BungaMenurunV2 extends Controller
 {
     public function __construct(
-        protected S_PaymentV2 $service,
+        protected S_BungaMenurunV2 $service,
         protected ExceptionHandling $log
     ) {}
 
@@ -22,7 +22,7 @@ class C_BungaMenurunV2 extends Controller
     {
         DB::beginTransaction();
         try {
-            $data = $this->service->processBungaMenurun($request);
+            $data = $this->service->processPayment($request);
             DB::commit();
             return response()->json($data, 200);
         } catch (Exception $e) {

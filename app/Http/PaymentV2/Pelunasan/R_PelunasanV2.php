@@ -1,55 +1,21 @@
 <?php
 
-namespace App\Http\PaymentV2;
+namespace App\Http\PaymentV2\Pelunasan;
 
-use App\Http\Resources\R_Kwitansi;
 use App\Models\M_Credit;
-use App\Models\M_Kwitansi;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
-/**
- * Unified repository queries for PaymentV2 (pelunasan inquiry & cancel list).
- */
-class R_PaymentV2
+class R_PelunasanV2
 {
-    public function getCancelList(Request $request)
+    public function getSummary(string $loanNumber): array
     {
-        $status = $request->query('status');
-        $statuses = !empty($status) ? [$status] : ['WAITING CANCEL'];
-
-        $query = M_Kwitansi::with('users')
-            ->whereIn('STTS_PAYMENT', $statuses)
-            ->orderBy('CREATED_AT', 'desc');
-
-        if (!empty($request->query('notrx'))) {
-            $query->where('NO_TRANSAKSI', 'like', '%' . $request->query('notrx') . '%');
-        }
-        if (!empty($request->query('no_kontrak'))) {
-            $query->where('LOAN_NUMBER', 'like', '%' . $request->query('no_kontrak') . '%');
-        }
-        if (!empty($request->query('nama'))) {
-            $query->where('NAMA', 'like', '%' . $request->query('nama') . '%');
-        }
-
-        $limit = (int) ($request->query('limit', 50));
-
-        return R_Kwitansi::collection($query->limit($limit)->get());
-    }
-    /**
-     * Return payoff summary for either bunga_menurun or regular/flat credit.
-     *
-     * @return array<int, array<string, float>>
-     */
-    public function getPelunasanSummary(string $loanNumber): array
-    {
-        $credit = M_Credit::where('LOAN_NUMBER', $loanNumber)->firstOrFail();
+        $credit = M_Credit::where('LOAN_NUMBER', (string) $loanNumber)->firstOrFail();
 
         if (strtolower((string) $credit->CREDIT_TYPE) === 'bunga_menurun') {
-            return $this->getDecliningSummary($loanNumber);
+            return $this->getDecliningSummary((string) $loanNumber);
         }
 
-        return $this->getRegularSummary($loanNumber);
+        return $this->getRegularSummary((string) $loanNumber);
     }
 
     protected function getDecliningSummary(string $loanNumber): array
