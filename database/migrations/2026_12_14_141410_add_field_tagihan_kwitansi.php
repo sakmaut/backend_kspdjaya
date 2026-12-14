@@ -12,7 +12,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('kwitansi', function (Blueprint $table) {
-            $table->decimal('TAGIH_POKOK', 18, 2)->default(0)->after('DISKON_PENALTY_PELUNASAN');
+            $table->decimal('TAGIH_POKOK', 18, 2)->default(0)->after('DISKON_PINALTY_PELUNASAN');
             $table->decimal('TAGIH_BUNGA', 18, 2)->default(0)->after('TAGIH_POKOK');
             $table->decimal('TAGIH_DENDA', 18, 2)->default(0)->after('TAGIH_BUNGA');
         });
