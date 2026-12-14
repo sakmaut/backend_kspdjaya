@@ -11,10 +11,10 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('kwitansi', function (Blueprint $table) {
-            $table->decimal('TAGIH_POKOK', 6, 6)->default(0)->after('DISKON_PENALTY_PELUNASAN');
-            $table->decimal('TAGIH_BUNGA', 6, 6)->nullable(0)->after('TAGIH_POKOK');
-            $table->decimal('TAGIH_DENDA', 6, 6)->nullable(0)->after('TAGIH_BUNGA');
+        Schema::table('kwitansi', function (Blueprint $table) {
+            $table->decimal('TAGIH_POKOK', 18, 2)->default(0)->after('DISKON_PENALTY_PELUNASAN');
+            $table->decimal('TAGIH_BUNGA', 18, 2)->default(0)->after('TAGIH_POKOK');
+            $table->decimal('TAGIH_DENDA', 18, 2)->default(0)->after('TAGIH_BUNGA');
         });
     }
 
