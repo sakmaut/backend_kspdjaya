@@ -133,8 +133,31 @@ class CrAppilcationController extends Controller
             }
 
             // ✅ Filter tanggal
-            if (!empty($tgl_order)) {
-                $query->whereDate('visit_date', $tgl_order);
+            // if (!empty($tgl_order)) {
+            //     $query->whereDate('visit_date', $tgl_order);
+            // }
+
+            // ✅ Filter tanggal (default hari ini kalau tidak ada pencarian)
+            $tanggal = $tgl_order
+                ?: (empty($no_order) && empty($nama) ? now()->toDateString() : null);
+
+            if ($tanggal) {
+                $hasLoan = function ($q) {
+                    $q->whereNotNull('LOAN_NUMBER')->where('LOAN_NUMBER', '!=', '');
+                };
+
+                $query->where(function ($q) use ($tanggal, $hasLoan) {
+                    // Belum ada loan number: pakai visit_date
+                    $q->where(function ($sub) use ($tanggal, $hasLoan) {
+                        $sub->whereDate('visit_date', $tanggal)
+                            ->whereDoesntHave('cr_application.credit', $hasLoan);
+                    })
+                        // Sudah ada loan number: pakai tanggal credit dibuat
+                        ->orWhereHas('cr_application.credit', function ($credit) use ($tanggal, $hasLoan) {
+                            $hasLoan($credit);
+                            $credit->whereDate('CREATED_AT', $tanggal);
+                        });
+                });
             }
 
             // ✅ Default hari ini
