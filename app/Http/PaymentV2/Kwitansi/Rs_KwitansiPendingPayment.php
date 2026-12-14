@@ -38,10 +38,11 @@ class Rs_KwitansiPendingPayment extends JsonResource
             'installment' => collect($details)->pluck('angsuran_ke')->implode(','),
             'pembulatan' => (float) ($this->PEMBULATAN ?? 0),
             'tagihan' => [
+                'pinalti' => (float) ($this->PINALTY_PELUNASAN ?? 0) + (float) ($this->DISKON_PINALTY ?? 0),
                 'pokok' => (float) ($this->TAGIH_POKOK ?? 0),
                 'bunga' => (float) ($this->TAGIH_BUNGA ?? 0),
                 'denda' => (float) ($this->TAGIH_DENDA ?? 0),
-                'jumlah' => (float) ($this->TAGIH_POKOK ?? 0) + (float) ($this->TAGIH_BUNGA ?? 0) + (float) ($this->TAGIH_DENDA ?? 0),
+                'jumlah' => (float) ($this->TAGIH_POKOK ?? 0) + (float) ($this->TAGIH_BUNGA ?? 0) + (float) ($this->TAGIH_DENDA ?? 0)+ (float) ($this->PINALTY_PELUNASAN ?? 0) + (float) ($this->DISKON_PINALTY ?? 0),
             ],
             'bayar' =>[
                 'pinalti' => (float) ($this->PINALTY_PELUNASAN ?? 0),
