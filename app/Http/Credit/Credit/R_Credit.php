@@ -318,22 +318,22 @@ class R_Credit
 
     public function createAutoPaymentBungaMenurun(array $paymentFields, float $interestFee, float $processFee): void
     {
-        if (!M_Payment::where($paymentFields)->exists()) {
-            M_Payment::create($paymentFields);
-        }
+        DB::transaction(function () use ($paymentFields, $interestFee, $processFee) {
+            M_Payment::firstOrCreate(['ID' => $paymentFields['ID']], $paymentFields);
 
-        M_PaymentDetail::insert([
-            [
-                'PAYMENT_ID' => $paymentFields['ID'],
-                'ACC_KEYS' => 'FEE_BUNGA',
-                'ORIGINAL_AMOUNT' => $interestFee,
-            ],
-            [
-                'PAYMENT_ID' => $paymentFields['ID'],
-                'ACC_KEYS' => 'FEE_PROCCESS',
-                'ORIGINAL_AMOUNT' => $processFee,
-            ],
-        ]);
+            $details = [
+                'FEE_BUNGA'    => $interestFee,
+                'FEE_PROCCESS' => $processFee,
+            ];
+
+            foreach ($details as $accKey => $amount) {
+                M_PaymentDetail::create([
+                    'PAYMENT_ID'      => $paymentFields['ID'],
+                    'ACC_KEYS'        => $accKey,
+                    'ORIGINAL_AMOUNT' => $amount,
+                ]);
+            }
+        });
     }
 
     public function checkCollateralExists(string $type, string $number): Collection
