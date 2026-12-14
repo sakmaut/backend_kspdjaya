@@ -563,8 +563,8 @@ class S_Credit
     {
         $uid = Uuid::uuid7()->toString();
         $branchCode = $this->repository->findBranch($data->BRANCH)->CODE_NUMBER ?? '';
-        $interestFee = (float) ($data->INTEREST_FEE ?? 0);
-        $processFee = (float) ($data->PROCCESS_FEE ?? 0);
+        $interestFee = (float) ($data->INSTALLMENT ?? 0);
+        $processFee = (float) ($data->TOTAL_ADMIN ?? 0);
 
         $this->repository->createAutoPaymentBungaMenurun([
             'ID' => $uid,

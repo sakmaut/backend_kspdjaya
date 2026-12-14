@@ -138,8 +138,21 @@ class CrAppilcationController extends Controller
             }
 
             // ✅ Default hari ini
+            // if (empty($no_order) && empty($nama) && empty($tgl_order)) {
+            //     $query->whereDate('visit_date', now()->toDateString());
+            // }
+
+            // ✅ Default: hari ini + application yang belum punya LOAN_NUMBER
             if (empty($no_order) && empty($nama) && empty($tgl_order)) {
-                $query->whereDate('visit_date', now()->toDateString());
+                $query->where(function ($q) {
+                    $q->whereDate('visit_date', now()->toDateString())
+                        ->orWhereHas('cr_application', function ($app) {
+                            $app->whereDoesntHave('credit', function ($credit) {
+                                $credit->whereNotNull('LOAN_NUMBER')
+                                    ->where('LOAN_NUMBER', '!=', '');
+                            });
+                        });
+                });
             }
 
             $results = $query->get();
