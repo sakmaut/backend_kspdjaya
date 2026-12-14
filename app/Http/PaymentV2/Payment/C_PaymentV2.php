@@ -29,6 +29,15 @@ class C_PaymentV2 extends Controller
         }
     }
 
+    public function ListPendingPayment(Request $request)
+    {
+        try {
+            return response()->json($this->kwitansiService->getPendingPaymentList($request), 200);
+        } catch (Exception $e) {
+            return $this->log->logError($e, $request);
+        }
+    }
+
     public function cancelList(Request $request)
     {
         try {

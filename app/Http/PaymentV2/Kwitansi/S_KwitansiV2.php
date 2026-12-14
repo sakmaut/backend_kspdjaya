@@ -26,6 +26,11 @@ class S_KwitansiV2
         return $this->repository->getPaymentList($request);
     }
 
+    public function getPendingPaymentList(Request $request)
+    {
+        return $this->repository->getPendingPaymentList($request);
+    }
+
     public function getCancelList(Request $request)
     {
         return $this->repository->getCancelList($request);

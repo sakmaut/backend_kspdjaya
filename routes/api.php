@@ -148,6 +148,7 @@ Route::middleware(['auth:sanctum', 'time.access'])->group(function () {
     // === V2 PAYMENT ROUTES ===
     // Route::get('payment', [PaymentController::class, 'index']);
     Route::get('payment', [C_PaymentV2::class, 'index']);
+    Route::get('pending_payment', [C_PaymentV2::class, 'ListPendingPayment']);
     Route::get('payment/{payment}', [PaymentController::class, 'show']);
     Route::post('payment', [C_PaymentV2::class, 'store']);
     Route::post('payment_attachment', [PaymentController::class, 'upload']);

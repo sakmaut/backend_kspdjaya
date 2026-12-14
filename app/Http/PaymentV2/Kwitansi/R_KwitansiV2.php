@@ -66,6 +66,33 @@ class R_KwitansiV2
         return Rs_KwitansiV2::collection($query->get());
     }
 
+    public function getPendingPaymentList(Request $request)
+    {
+        $user = $request->user();
+        $isHO = strtoupper((string) ($user->position ?? '')) === 'HO';
+
+        if (!$isHO) {
+            return Rs_KwitansiPendingPayment::collection(collect());
+        }
+
+        $today = Carbon::today('Asia/Jakarta');
+        $startDate = $today->copy()->subDays(6);
+
+        $query = M_Kwitansi::with([
+            'branch:ID,NAME',
+            'users:id,fullname,username,position',
+            'attachment:payment_id,file_attach',
+        ])
+            ->where('STTS_PAYMENT', 'PENDING')
+            ->whereDate('CREATED_AT', '>=', $startDate->toDateString())
+            ->whereDate('CREATED_AT', '<=', $today->toDateString())
+            ->orderByRaw(
+                "CAST(SUBSTRING_INDEX(NO_TRANSAKSI, '-', -1) AS UNSIGNED) DESC"
+            );
+
+        return Rs_KwitansiPendingPayment::collection($query->get());
+    }
+
     protected function cleanParam(mixed $value): ?string
     {
         if ($value === null) {
