@@ -78,6 +78,7 @@ class S_PelunasanV2
             'print_log:ID,COUNT',
             'kwitansi_pelunasan_detail',
         ])->where('NO_TRANSAKSI', $noInv)->firstOrFail();
+        
         $message = "A/n {$kwitansi->NAMA} Nominal " . number_format((float) $kwitansi->JUMLAH_UANG);
         $this->taskslogging->create($request, 'Pelunasan', 'repayment', $noInv, 'PENDING', "Pelunasan {$message}");
 

@@ -37,11 +37,18 @@ class Rs_KwitansiPendingPayment extends JsonResource
             'bukti_transfer' => $this->BUKTI_TRANSFER,
             'installment' => collect($details)->pluck('angsuran_ke')->implode(','),
             'pembulatan' => (float) ($this->PEMBULATAN ?? 0),
+            'tagihan' => [
+                'pokok' => (float) ($this->TAGIH_POKOK ?? 0),
+                'bunga' => (float) ($this->TAGIH_BUNGA ?? 0),
+                'denda' => (float) ($this->TAGIH_DENDA ?? 0),
+                'jumlah' => (float) ($this->TAGIH_POKOK ?? 0) + (float) ($this->TAGIH_BUNGA ?? 0) + (float) ($this->TAGIH_DENDA ?? 0),
+            ],
             'bayar' =>[
                 'pinalti' => (float) ($this->PINALTY_PELUNASAN ?? 0),
                 'pokok' => (float) ($this->BAYAR_POKOK ?? 0),
                 'bunga' => (float) ($this->BAYAR_BUNGA ?? 0),
                 'denda' => (float) ($this->BAYAR_DENDA ?? 0),
+                'jumlah' => (float) ($this->BAYAR_POKOK ?? 0) + (float) ($this->BAYAR_BUNGA ?? 0) + (float) ($this->BAYAR_DENDA ?? 0),
             ],
             'diskon_flag' => (string) ($this->DISKON_FLAG ?? ''),
             'diskon' => [
@@ -49,6 +56,7 @@ class Rs_KwitansiPendingPayment extends JsonResource
                 'pokok' => (float) ($this->DISKON_POKOK ?? 0),
                 'bunga' => (float) ($this->DISKON_BUNGA ?? 0),
                 'denda' => (float) ($this->DISKON_DENDA ?? 0),
+                'jumlah' => (float) ($this->DISKON_POKOK ?? 0) + (float) ($this->DISKON_BUNGA ?? 0) + (float) ($this->DISKON_DENDA ?? 0),
             ],
             'kembalian' => (float) ($this->KEMBALIAN ?? 0),
             'total_bayar' => (float) ($this->TOTAL_BAYAR ?? 0),
