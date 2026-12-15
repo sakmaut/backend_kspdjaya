@@ -65,7 +65,9 @@ class S_MsRateRanges
             $min      = $data['MinNominal'];
             $max      = $data['MaxNominal'] ?? null;
             $kategori = strtolower($data['Kategori']);
-            $tenor    = $kategori === 'bunga_menurun' ? 5 : ($data['Tenor'] ?? 0);
+            $tenor = $kategori === 'bunga_menurun'
+                ? (($data['Tenor'] ?? 0) - 1)
+                : ($data['Tenor'] ?? 0);
 
             if ($this->schemeRepository->existsDuplicate($kategori, $min, $max, $tenor)) {
                 $this->reject("Data {$kategori} dengan rentang dan tenor {$tenor} sudah ada");
