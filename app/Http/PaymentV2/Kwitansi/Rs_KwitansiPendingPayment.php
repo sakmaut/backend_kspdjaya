@@ -32,6 +32,7 @@ class Rs_KwitansiPendingPayment extends JsonResource
             'payment_method' => strtoupper((string) $this->METODE_PEMBAYARAN)
                 . ' - '
                 . str_replace('_', ' ', strtoupper((string) $this->PAYMENT_TYPE)),
+            'method' => $this->METODE_PEMBAYARAN,
             'nama_bank' => $this->NAMA_BANK,
             'no_rekening' => $this->NO_REKENING,
             'bukti_transfer' => $this->BUKTI_TRANSFER,
