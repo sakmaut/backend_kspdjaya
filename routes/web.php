@@ -15,6 +15,7 @@ Route::middleware([HandleInertiaRequests::class])->group(function () {
         Route::get('/', [CreditWebController::class, 'index'])->name('web.credits.index');
         Route::get('/credits', [CreditWebController::class, 'index'])->name('web.credits.list');
         Route::get('/credits/{id}', [CreditWebController::class, 'show'])->name('web.credits.show');
+        Route::post('/credits/{id}/activate', [CreditWebController::class, 'activate'])->name('web.credits.activate');
         Route::post('/credits/{id}/deactivate', [CreditWebController::class, 'deactivate'])->name('web.credits.deactivate');
     });
 });

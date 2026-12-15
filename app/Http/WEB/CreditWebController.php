@@ -27,7 +27,19 @@ class CreditWebController extends Controller
                 'customer:CUST_CODE,NAME',
                 'branch:ID,NAME',
             ])
-            ->when($search !== '', fn($q) => $q->where('LOAN_NUMBER', $search))
+            ->when($search !== '', function ($q) use ($search) {
+                $q->where(function ($sub) use ($search) {
+                    $sub->where('LOAN_NUMBER', 'LIKE', "%{$search}%")
+                        ->orWhere('ORDER_NUMBER', 'LIKE', "%{$search}%")
+                        ->orWhere('CUST_CODE', 'LIKE', "%{$search}%")
+                        ->orWhereHas('customer', function ($custQuery) use ($search) {
+                            $custQuery->where('NAME', 'LIKE', "%{$search}%");
+                        });
+                });
+            }, function ($q) {
+                // Jika tidak ada pencarian dan tidak ada filter status manual, secara default tampilkan yang Active saja ('A')
+                $q->where('STATUS', CreditStatus::STATUS_ACTIVE);
+            })
             ->when($status !== '', fn($q) => $q->where('STATUS', $status))
             ->when($creditType !== '', fn($q) => $q->where('CREDIT_TYPE', $creditType))
             ->orderByDesc('CREATED_AT');
@@ -94,6 +106,20 @@ class CreditWebController extends Controller
             'arrears' => $arrears->toArray(),
             'kwitansi' => $kwitansi->toArray(),
         ]);
+    }
+
+    public function activate(Request $request, string $id): RedirectResponse
+    {
+        $credit = M_Credit::findOrFail($id);
+
+        $credit->update([
+            'STATUS' => CreditStatus::STATUS_ACTIVE,
+            'STATUS_REC' => CreditStatus::REC_ACTIVE ?? 'AC',
+            'MOD_DATE' => Carbon::now('Asia/Jakarta'),
+            'MOD_USER' => (string) $request->session()->get('web_auth_user', 'WEB_ADMIN'),
+        ]);
+
+        return back()->with('success', "Credit {$credit->LOAN_NUMBER} berhasil diaktifkan kembali.");
     }
 
     public function deactivate(Request $request, string $id): RedirectResponse

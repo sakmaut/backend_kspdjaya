@@ -4,6 +4,7 @@
     import Card from "../../Components/Card.svelte";
     import Input from "../../Components/Input.svelte";
     import Button from "../../Components/Button.svelte";
+    import SidebarLayout from "../../Components/SidebarLayout.svelte";
     import Badge from "../../Components/Badge.svelte";
 
     let {
@@ -88,46 +89,8 @@
     }
 </script>
 
-<div class="min-h-screen bg-zinc-50 text-zinc-950">
-    <!-- Top Header -->
-    <header class="border-b border-zinc-200 bg-white">
-        <div
-            class="mx-auto flex items-center justify-between px-4 py-4 sm:px-6 lg:px-8"
-        >
-            <div class="flex items-center gap-3">
-                <div
-                    class="flex h-9 w-9 items-center justify-center rounded-lg bg-zinc-900 text-sm font-semibold text-white"
-                >
-                    KD
-                </div>
-                <div>
-                    <h1
-                        class="text-base font-semibold tracking-tight text-zinc-950"
-                    >
-                        KSP Djaya — Data Credit
-                    </h1>
-                    <p class="text-xs text-zinc-500">
-                        Monitoring kontrak kredit · maks. 10 data per halaman
-                    </p>
-                </div>
-            </div>
-
-            <div class="flex items-center gap-2">
-                {#if authUser}
-                    <Badge variant="outline" class="gap-1.5 rounded-md py-1">
-                        <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"
-                        ></span>
-                        {authUser}
-                    </Badge>
-                {/if}
-                <Button variant="outline" size="sm" onclick={logout}>
-                    Keluar
-                </Button>
-            </div>
-        </div>
-    </header>
-
-    <main class="mx-auto space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+<SidebarLayout {authUser}>
+    <div class="space-y-6">
         <!-- Stats Cards -->
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Card class="p-5">
@@ -363,5 +326,5 @@
                 </div>
             </div>
         </Card>
-    </main>
-</div>
+    </div>
+</SidebarLayout>

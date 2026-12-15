@@ -3,6 +3,7 @@
     import Card from "../../Components/Card.svelte";
     import Button from "../../Components/Button.svelte";
     import Badge from "../../Components/Badge.svelte";
+    import SidebarLayout from "../../Components/SidebarLayout.svelte";
 
     let {
         credit,
@@ -49,6 +50,13 @@
             },
         });
     }
+    function submitActivate() {
+        if (confirm("Apakah Anda yakin ingin mengaktifkan kembali kontrak kredit ini?")) {
+            router.post(`/credits/${credit.ID}/activate`, {}, {
+                preserveScroll: true,
+            });
+        }
+    }
 
     function formatIDR(value) {
         return new Intl.NumberFormat("id-ID", {
@@ -73,12 +81,10 @@
     const creditEntries = $derived(Object.entries(credit ?? {}));
 </script>
 
-<div class="min-h-screen bg-zinc-50 text-zinc-950">
-    <!-- Top Header -->
-    <header class="border-b border-zinc-200 bg-white">
-        <div
-            class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8"
-        >
+<SidebarLayout {authUser}>
+    <div class="space-y-6">
+        <!-- Top Navigation / Action Bar -->
+        <div class="flex flex-wrap items-center justify-between gap-4 bg-white p-4 rounded-xl border border-zinc-200/80 shadow-xs">
             <div class="flex items-center gap-3">
                 <Button
                     variant="outline"
@@ -89,47 +95,43 @@
                 </Button>
                 <div>
                     <div class="flex items-center gap-2">
-                        <h1
-                            class="text-base font-semibold tracking-tight text-zinc-950 tabular-nums"
-                        >
+                        <h1 class="text-lg font-bold tracking-tight text-zinc-950 tabular-nums">
                             {credit.LOAN_NUMBER || "-"}
                         </h1>
-                        <Badge
-                            variant={statusVariant(
-                                credit.STATUS,
-                                credit.STATUS_REC,
-                            )}
-                        >
+                        <Badge variant={statusVariant(credit.STATUS, credit.STATUS_REC)}>
                             {credit.STATUS ?? "-"} · {credit.STATUS_REC ?? "-"}
                         </Badge>
                     </div>
                     <p class="text-xs text-zinc-500">
-                        Order: {credit.ORDER_NUMBER || "-"} · Debitur: {customer?.NAME ??
-                            "-"} ({credit.CUST_CODE || "-"})
+                        Order: {credit.ORDER_NUMBER || "-"} · Debitur: {customer?.NAME ?? "-"} ({credit.CUST_CODE || "-"})
                     </p>
                 </div>
             </div>
 
             <div class="flex items-center gap-2">
-                {#if authUser}
-                    <Badge variant="outline" class="gap-1.5 rounded-md py-1">
-                        <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"
-                        ></span>
-                        {authUser}
-                    </Badge>
+                {#if credit.STATUS !== "A"}
+                    <Button
+                        variant="default"
+                        size="sm"
+                        onclick={submitActivate}
+                        class="bg-emerald-600 hover:bg-emerald-700 text-white"
+                    >
+                        ✓ Aktifkan Kembali
+                    </Button>
                 {/if}
-                <Button
-                    variant="destructive"
-                    size="sm"
-                    onclick={() => (showModal = true)}
-                >
-                    Nonaktifkan Manual
-                </Button>
+
+                {#if credit.STATUS === "A"}
+                    <Button
+                        variant="destructive"
+                        size="sm"
+                        onclick={() => (showModal = true)}
+                    >
+                        Nonaktifkan Manual
+                    </Button>
+                {/if}
             </div>
         </div>
-    </header>
 
-    <main class="mx-auto space-y-6 px-4 py-6 sm:px-6 lg:px-8">
         {#if flash?.success}
             <div
                 class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
@@ -561,8 +563,8 @@
                 </div>
             </Card>
         {/if}
-    </main>
-</div>
+    </div>
+</SidebarLayout>
 
 <!-- Modal Nonaktifkan Manual (CL / BL / PT) -->
 {#if showModal}
