@@ -27,16 +27,9 @@ class CreditWebController extends Controller
                 'customer:CUST_CODE,NAME',
                 'branch:ID,NAME',
             ])
-            ->when($search !== '', function ($q) use ($search) {
-                $q->where(function ($sub) use ($search) {
-                    $sub->where('LOAN_NUMBER', 'like', "%{$search}%")
-                        ->orWhere('ORDER_NUMBER', 'like', "%{$search}%")
-                        ->orWhere('CUST_CODE', 'like', "%{$search}%")
-                        ->orWhereHas('customer', fn ($c) => $c->where('NAME', 'like', "%{$search}%"));
-                });
-            })
-            ->when($status !== '', fn ($q) => $q->where('STATUS', $status))
-            ->when($creditType !== '', fn ($q) => $q->where('CREDIT_TYPE', $creditType))
+            ->when($search !== '', fn($q) => $q->where('LOAN_NUMBER', $search))
+            ->when($status !== '', fn($q) => $q->where('STATUS', $status))
+            ->when($creditType !== '', fn($q) => $q->where('CREDIT_TYPE', $creditType))
             ->orderByDesc('CREATED_AT');
 
         $credits = $query->paginate(10)->withQueryString()->through(fn ($item) => [
