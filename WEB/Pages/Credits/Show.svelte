@@ -43,6 +43,10 @@
     let docCategory = $state("Semua");
     let previewDoc = $state(null);
 
+    // Tab Kwitansi & Payment: expandable detail toggles
+    let expandedKwitansiId = $state(null);
+    let expandedPaymentId = $state(null);
+
     // Tab 2/3/4/Jaminan: modal edit state
     let editRowModal = $state(null);
     let savingRow = $state(false);
@@ -121,6 +125,21 @@
                 },
             },
         );
+    }
+
+    function toggleExpandKwitansi(id) {
+        expandedKwitansiId = expandedKwitansiId === id ? null : id;
+    }
+
+    function toggleExpandPayment(id) {
+        expandedPaymentId = expandedPaymentId === id ? null : id;
+    }
+
+    function kwitansiBadgeVariant(status) {
+        if (status === "PAID") return "success";
+        if (status === "CANCEL" || status === "REJECTED") return "danger";
+        if (status === "PENDING" || status === "WAITING CANCEL") return "warning";
+        return "default";
     }
 
     function isPdfUrl(url) {
@@ -819,49 +838,68 @@
             </Card>
         {/if}
 
-        <!-- Tab 4: Kwitansi History (All Fields + Edit) -->
+        <!-- Tab 4: Kwitansi History (Clean Summary + Expandable All Fields + Edit) -->
         {#if activeTab === "kwitansi"}
             <Card>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-xs">
-                        <thead
-                            class="border-b border-zinc-200 bg-zinc-50/80 font-medium text-zinc-500"
-                        >
+                        <thead class="border-b border-zinc-200 bg-zinc-50/80 font-medium text-zinc-500">
                             <tr>
-                                {#if kwitansiColumns.length > 0}
-                                    <th class="whitespace-nowrap px-3 py-3">Bukti Bayar</th>
-                                {/if}
-                                {#each kwitansiColumns as col}
-                                    <th class="whitespace-nowrap px-3 py-3">
-                                        {col}
-                                    </th>
-                                {/each}
-                                {#if kwitansiColumns.length > 0}
-                                    <th
-                                        class="sticky right-0 bg-zinc-50 px-3 py-3 text-right"
-                                    >
-                                        Aksi
-                                    </th>
-                                {/if}
+                                <th class="whitespace-nowrap px-4 py-3">No. Transaksi</th>
+                                <th class="whitespace-nowrap px-4 py-3">Tanggal</th>
+                                <th class="whitespace-nowrap px-4 py-3">Tipe / Metode</th>
+                                <th class="whitespace-nowrap px-4 py-3">Status</th>
+                                <th class="whitespace-nowrap px-4 py-3 text-right">Pokok</th>
+                                <th class="whitespace-nowrap px-4 py-3 text-right">Bunga</th>
+                                <th class="whitespace-nowrap px-4 py-3 text-right">Denda</th>
+                                <th class="whitespace-nowrap px-4 py-3 text-right">Total Bayar</th>
+                                <th class="whitespace-nowrap px-4 py-3">Bukti</th>
+                                <th class="whitespace-nowrap px-4 py-3 text-right">Aksi</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-zinc-200">
                             {#if kwitansi.length === 0}
                                 <tr>
-                                    <td
-                                        colspan={Math.max(
-                                            kwitansiColumns.length + 2,
-                                            1,
-                                        )}
-                                        class="px-4 py-10 text-center text-sm text-zinc-500"
-                                    >
+                                    <td colspan="10" class="px-4 py-10 text-center text-sm text-zinc-500">
                                         Belum ada riwayat kwitansi.
                                     </td>
                                 </tr>
                             {:else}
                                 {#each kwitansi as row (row.ID)}
+                                    {@const isExpanded = expandedKwitansiId === row.ID}
                                     <tr class="hover:bg-zinc-50/70">
-                                        <td class="whitespace-nowrap px-3 py-2">
+                                        <td class="whitespace-nowrap px-4 py-3 font-semibold text-zinc-900 tabular-nums">
+                                            {row.NO_TRANSAKSI || "-"}
+                                        </td>
+                                        <td class="whitespace-nowrap px-4 py-3 tabular-nums text-zinc-600">
+                                            {String(row.TGL_TRANSAKSI || row.CREATED_AT || "-").slice(0, 16)}
+                                        </td>
+                                        <td class="whitespace-nowrap px-4 py-3">
+                                            <div class="font-medium capitalize text-zinc-800">
+                                                {(row.PAYMENT_TYPE || "-").replaceAll("_", " ")}
+                                            </div>
+                                            <div class="text-[11px] uppercase text-zinc-400">
+                                                {row.METODE_PEMBAYARAN || "-"}
+                                            </div>
+                                        </td>
+                                        <td class="whitespace-nowrap px-4 py-3">
+                                            <Badge variant={kwitansiBadgeVariant(row.STTS_PAYMENT)}>
+                                                {row.STTS_PAYMENT || "-"}
+                                            </Badge>
+                                        </td>
+                                        <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-zinc-800">
+                                            {formatNumber(row.BAYAR_POKOK)}
+                                        </td>
+                                        <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-zinc-800">
+                                            {formatNumber(row.BAYAR_BUNGA)}
+                                        </td>
+                                        <td class="whitespace-nowrap px-4 py-3 text-right tabular-nums text-zinc-800">
+                                            {formatNumber(row.BAYAR_DENDA)}
+                                        </td>
+                                        <td class="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-emerald-700">
+                                            {formatNumber(row.TOTAL_BAYAR || row.JUMLAH_UANG)}
+                                        </td>
+                                        <td class="whitespace-nowrap px-4 py-3">
                                             {#if row.attachment_url}
                                                 <button
                                                     type="button"
@@ -871,7 +909,7 @@
                                                             type: `Bukti Bayar (${row.NO_TRANSAKSI || "-"})`,
                                                             url: row.attachment_url,
                                                         })}
-                                                    class="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-700 hover:bg-emerald-100"
+                                                    class="inline-flex items-center rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700 hover:bg-emerald-100"
                                                 >
                                                     Lihat Bukti
                                                 </button>
@@ -879,34 +917,48 @@
                                                 <span class="text-zinc-400">-</span>
                                             {/if}
                                         </td>
-                                        {#each kwitansiColumns as col}
-                                            <td
-                                                class="whitespace-nowrap px-3 py-2.5 tabular-nums {AMOUNT_FIELDS.has(
-                                                    col.toUpperCase(),
-                                                )
-                                                    ? 'text-right'
-                                                    : ''} text-zinc-800"
-                                            >
-                                                {formatCell(row[col], col)}
-                                            </td>
-                                        {/each}
-                                        <td
-                                            class="sticky right-0 bg-white px-3 py-2.5 text-right"
-                                        >
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                onclick={() =>
-                                                    openEditRow(
-                                                        "kwitansi",
-                                                        `Edit Kwitansi (${row.NO_TRANSAKSI ?? ""})`,
-                                                        row,
-                                                    )}
-                                            >
-                                                Edit
-                                            </Button>
+                                        <td class="whitespace-nowrap px-4 py-3 text-right">
+                                            <div class="inline-flex items-center gap-1.5">
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onclick={() => toggleExpandKwitansi(row.ID)}
+                                                >
+                                                    {isExpanded ? "Tutup" : "Detail"}
+                                                </Button>
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onclick={() =>
+                                                        openEditRow(
+                                                            "kwitansi",
+                                                            `Edit Kwitansi (${row.NO_TRANSAKSI ?? ""})`,
+                                                            row,
+                                                        )}
+                                                >
+                                                    Edit
+                                                </Button>
+                                            </div>
                                         </td>
                                     </tr>
+                                    {#if isExpanded}
+                                        <tr class="bg-zinc-50/70">
+                                            <td colspan="10" class="px-4 py-4">
+                                                <div class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+                                                    {#each kwitansiColumns as col}
+                                                        <div class="rounded-md border border-zinc-200/80 bg-white px-2.5 py-1.5">
+                                                            <div class="text-[10px] font-medium uppercase tracking-wide text-zinc-400">
+                                                                {col}
+                                                            </div>
+                                                            <div class="mt-0.5 break-all text-xs font-medium text-zinc-800 tabular-nums">
+                                                                {formatCell(row[col], col)}
+                                                            </div>
+                                                        </div>
+                                                    {/each}
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    {/if}
                                 {/each}
                             {/if}
                         </tbody>
@@ -915,7 +967,7 @@
             </Card>
         {/if}
 
-        <!-- Tab 5: Payment & Payment Detail -->
+        <!-- Tab 5: Payment & Payment Detail (Clean Cards + Expandable Raw Fields) -->
         {#if activeTab === "payments"}
             <div class="space-y-4">
                 {#if payments.length === 0}
@@ -924,119 +976,96 @@
                     </Card>
                 {:else}
                     {#each payments as pay (pay.ID)}
+                        {@const isPayExpanded = expandedPaymentId === pay.ID}
                         <Card class="overflow-hidden">
-                            <div
-                                class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-zinc-50/80 px-4 py-3"
-                            >
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <span
-                                        class="text-sm font-semibold text-zinc-950 tabular-nums"
-                                    >
+                            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 bg-zinc-50/80 px-4 py-3">
+                                <div class="flex flex-wrap items-center gap-2.5">
+                                    <span class="text-sm font-bold text-zinc-950 tabular-nums">
                                         {pay.INVOICE || pay.NO_TRX || "-"}
                                     </span>
-                                    <Badge
-                                        variant={pay.STTS_RCRD === "CANCEL"
-                                            ? "danger"
-                                            : "success"}
-                                    >
+                                    <Badge variant={pay.STTS_RCRD === "CANCEL" ? "danger" : "success"}>
                                         {pay.STTS_RCRD || "-"}
                                     </Badge>
-                                    <span class="text-xs text-zinc-500">
-                                        {pay.TITLE || pay.ACC_KEY || "-"} · {pay.PAYMENT_METHOD ||
-                                            "-"}
+                                    <span class="text-xs font-medium text-zinc-600">
+                                        {pay.TITLE || pay.ACC_KEY || "-"}
+                                    </span>
+                                    <span class="rounded bg-zinc-200/70 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-zinc-600">
+                                        {pay.PAYMENT_METHOD || "-"}
                                     </span>
                                 </div>
-                                <div
-                                    class="text-sm font-semibold text-zinc-950 tabular-nums"
-                                >
-                                    {formatNumber(pay.ORIGINAL_AMOUNT)}
+                                <div class="flex items-center gap-3">
+                                    <span class="text-sm font-bold text-emerald-700 tabular-nums">
+                                        {formatNumber(pay.ORIGINAL_AMOUNT)}
+                                    </span>
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onclick={() => toggleExpandPayment(pay.ID)}
+                                    >
+                                        {isPayExpanded ? "Sembunyikan Field" : "Semua Field"}
+                                    </Button>
                                 </div>
                             </div>
 
-                            <div
-                                class="overflow-x-auto border-b border-zinc-200"
-                            >
-                                <table class="w-full text-left text-xs">
-                                    <thead
-                                        class="bg-zinc-50/50 font-medium text-zinc-500"
-                                    >
-                                        <tr>
-                                            {#each paymentColumns as col}
-                                                <th
-                                                    class="whitespace-nowrap px-3 py-2"
-                                                >
-                                                    {col}
-                                                </th>
-                                            {/each}
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <tr>
-                                            {#each paymentColumns as col}
-                                                <td
-                                                    class="whitespace-nowrap px-3 py-2 tabular-nums {AMOUNT_FIELDS.has(
-                                                        col.toUpperCase(),
-                                                    )
-                                                        ? 'text-right'
-                                                        : ''} text-zinc-800"
-                                                >
-                                                    {formatCell(pay[col], col)}
-                                                </td>
-                                            {/each}
-                                        </tr>
-                                    </tbody>
-                                </table>
+                            <!-- Compact Summary Strip -->
+                            <div class="grid grid-cols-2 gap-3 border-b border-zinc-100 bg-white px-4 py-3 text-xs sm:grid-cols-4">
+                                <div>
+                                    <span class="block text-[10px] font-medium uppercase text-zinc-400">Entry Date</span>
+                                    <span class="font-medium text-zinc-800 tabular-nums">{String(pay.ENTRY_DATE || "-").slice(0, 16)}</span>
+                                </div>
+                                <div>
+                                    <span class="block text-[10px] font-medium uppercase text-zinc-400">Start Date (Tempo)</span>
+                                    <span class="font-medium text-zinc-800 tabular-nums">{String(pay.START_DATE || "-").slice(0, 10)}</span>
+                                </div>
+                                <div>
+                                    <span class="block text-[10px] font-medium uppercase text-zinc-400">User / Auth By</span>
+                                    <span class="font-medium text-zinc-800">{pay.AUTH_BY || pay.USER_ID || "-"}</span>
+                                </div>
+                                <div>
+                                    <span class="block text-[10px] font-medium uppercase text-zinc-400">Cabang</span>
+                                    <span class="font-medium text-zinc-800 tabular-nums">{pay.BRANCH || "-"}</span>
+                                </div>
                             </div>
 
+                            {#if isPayExpanded}
+                                <div class="border-b border-zinc-200 bg-zinc-50/60 px-4 py-3">
+                                    <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+                                        {#each paymentColumns as col}
+                                            <div class="rounded-md border border-zinc-200/80 bg-white px-2.5 py-1.5">
+                                                <div class="text-[10px] font-medium uppercase tracking-wide text-zinc-400">{col}</div>
+                                                <div class="mt-0.5 break-all text-xs font-medium text-zinc-800 tabular-nums">
+                                                    {formatCell(pay[col], col)}
+                                                </div>
+                                            </div>
+                                        {/each}
+                                    </div>
+                                </div>
+                            {/if}
+
                             <div class="bg-white px-4 py-3">
-                                <p
-                                    class="mb-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-500"
-                                >
+                                <p class="mb-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
                                     Payment Detail ({pay.details?.length ?? 0})
                                 </p>
                                 {#if !pay.details || pay.details.length === 0}
-                                    <p class="text-xs text-zinc-400">
-                                        Tidak ada detail item.
-                                    </p>
+                                    <p class="text-xs text-zinc-400">Tidak ada detail item.</p>
                                 {:else}
-                                    <div
-                                        class="overflow-x-auto rounded-md border border-zinc-200"
-                                    >
+                                    <div class="overflow-x-auto rounded-lg border border-zinc-200">
                                         <table class="w-full text-left text-xs">
-                                            <thead
-                                                class="border-b border-zinc-200 bg-zinc-50 font-medium text-zinc-500"
-                                            >
+                                            <thead class="border-b border-zinc-200 bg-zinc-50 font-medium text-zinc-500">
                                                 <tr>
-                                                    {#each Object.keys(pay.details[0]).filter((k) => isVisibleField(k) && k !== "PAYMENT_ID") as dCol}
-                                                        <th
-                                                            class="whitespace-nowrap px-3 py-2"
-                                                        >
-                                                            {dCol}
-                                                        </th>
-                                                    {/each}
+                                                    <th class="px-3 py-2">Komponen (ACC_KEYS)</th>
+                                                    <th class="px-3 py-2 text-right">Nominal</th>
                                                 </tr>
                                             </thead>
-                                            <tbody
-                                                class="divide-y divide-zinc-200"
-                                            >
+                                            <tbody class="divide-y divide-zinc-200">
                                                 {#each pay.details as det (det.ID)}
-                                                    <tr
-                                                        class="hover:bg-zinc-50/70"
-                                                    >
-                                                        {#each Object.keys(pay.details[0]).filter((k) => isVisibleField(k) && k !== "PAYMENT_ID") as dCol}
-                                                            <td
-                                                                class="whitespace-nowrap px-3 py-2 tabular-nums {AMOUNT_FIELDS.has(
-                                                                    dCol.toUpperCase(),
-                                                                )
-                                                                    ? 'text-right'
-                                                                    : ''} text-zinc-800"
-                                                            >
-                                                                {formatCell(
-                                                                    det[dCol],
-                                                                    dCol,
-                                                                )}
-                                                            </td>
-                                                        {/each}
+                                                    <tr class="hover:bg-zinc-50/70">
+                                                        <td class="px-3 py-2 font-medium text-zinc-800">
+                                                            {(det.ACC_KEYS || "-").replaceAll("_", " ")}
+                                                        </td>
+                                                        <td class="px-3 py-2 text-right font-semibold tabular-nums text-zinc-900">
+                                                            {formatNumber(det.ORIGINAL_AMOUNT)}
+                                                        </td>
                                                     </tr>
                                                 {/each}
                                             </tbody>
