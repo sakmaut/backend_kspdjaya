@@ -17,10 +17,7 @@ class R_PelunasanV2
             ->first();
 
         if ($pending) {
-            throw new Exception(
-                "Kontrak {$loanNumber} masih memiliki transaksi {$pending->STTS_PAYMENT} ({$pending->NO_TRANSAKSI}). Selesaikan/approve terlebih dahulu.",
-                422
-            );
+            return [];
         }
 
         $credit = M_Credit::where('LOAN_NUMBER', $loanNumber)->firstOrFail();
