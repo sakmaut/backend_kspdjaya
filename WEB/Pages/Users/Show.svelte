@@ -114,33 +114,42 @@
 </script>
 
 <SidebarLayout {authUser}>
-    <div class="space-y-6">
-        <!-- Top Header -->
-        <div class="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-zinc-200/80 bg-white p-4 shadow-xs">
-            <div class="flex items-center gap-3">
-                <Button variant="outline" size="sm" onclick={() => router.visit("/web/users")}>
-                    ← Kembali
-                </Button>
-                <div>
-                    <div class="flex items-center gap-2">
-                        <h1 class="text-lg font-bold tracking-tight text-zinc-950">
-                            {user.fullname || user.username}
-                        </h1>
-                        <Badge variant={user.status === "active" ? "success" : "danger"}>
-                            {user.status || "-"}
-                        </Badge>
-                        <Badge variant="outline">{user.position || "-"}</Badge>
-                    </div>
-                    <p class="text-xs text-zinc-500">
-                        @{user.username} · Cabang: {branch?.NAME ?? "-"} ({branch?.CODE_NUMBER ?? "-"})
-                    </p>
+    <div class="space-y-5">
+        <!-- Back Button Outside Card -->
+        <div>
+            <button
+                type="button"
+                onclick={() => router.visit("/web/users")}
+                class="inline-flex items-center gap-2 rounded-full border border-zinc-200/80 bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-600 shadow-2xs transition-colors hover:border-emerald-200 hover:bg-emerald-50 hover:text-emerald-700"
+            >
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+                </svg>
+                <span>Kembali ke Daftar User</span>
+            </button>
+        </div>
+
+        <!-- Top Header Card -->
+        <Card class="flex flex-wrap items-center justify-between gap-4 p-4">
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="text-lg font-bold tracking-tight text-zinc-950">
+                        {user.fullname || user.username}
+                    </h1>
+                    <Badge variant={user.status === "active" ? "success" : "danger"}>
+                        {user.status || "-"}
+                    </Badge>
+                    <Badge variant="outline">{user.position || "-"}</Badge>
                 </div>
+                <p class="text-xs text-zinc-500">
+                    @{user.username} · Cabang: {branch?.NAME ?? "-"} ({branch?.CODE_NUMBER ?? "-"})
+                </p>
             </div>
 
             <div class="text-right text-xs text-zinc-500">
                 <div>Menu Aktif: <span class="font-semibold text-emerald-700">{selectedMenuIds.size}</span> / {allMenus.length}</div>
             </div>
-        </div>
+        </Card>
 
         {#if flash?.success}
             <div class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">

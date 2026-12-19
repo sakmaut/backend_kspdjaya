@@ -1,3 +1,11 @@
 @import "tailwindcss";
 @source "../WEB";
 @source "../resources/views/web.blade.php";
+
+@theme {
+    --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+body {
+    font-family: var(--font-sans);
+}
