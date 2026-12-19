@@ -129,10 +129,18 @@
     }
 
     function submitActivate() {
-        if (confirm("Apakah Anda yakin ingin mengaktifkan kembali kontrak kredit ini?")) {
-            router.post(`/credits/${credit.ID}/activate`, {}, {
-                preserveScroll: true,
-            });
+        if (
+            confirm(
+                "Apakah Anda yakin ingin mengaktifkan kembali kontrak kredit ini?",
+            )
+        ) {
+            router.post(
+                `/credits/${credit.ID}/activate`,
+                {},
+                {
+                    preserveScroll: true,
+                },
+            );
         }
     }
 
@@ -258,7 +266,9 @@
 <SidebarLayout {authUser}>
     <div class="space-y-6">
         <!-- Top Navigation / Action Bar -->
-        <div class="flex flex-wrap items-center justify-between gap-4 bg-white p-4 rounded-xl border border-zinc-200/80 shadow-xs">
+        <div
+            class="flex flex-wrap items-center justify-between gap-4 bg-white p-4 rounded-xl border border-zinc-200/80 shadow-xs"
+        >
             <div class="flex items-center gap-3">
                 <Button
                     variant="outline"
@@ -269,15 +279,23 @@
                 </Button>
                 <div>
                     <div class="flex items-center gap-2">
-                        <h1 class="text-lg font-bold tracking-tight text-zinc-950 tabular-nums">
+                        <h1
+                            class="text-lg font-bold tracking-tight text-zinc-950 tabular-nums"
+                        >
                             {credit.LOAN_NUMBER || "-"}
                         </h1>
-                        <Badge variant={statusVariant(credit.STATUS, credit.STATUS_REC)}>
+                        <Badge
+                            variant={statusVariant(
+                                credit.STATUS,
+                                credit.STATUS_REC,
+                            )}
+                        >
                             {credit.STATUS ?? "-"} · {credit.STATUS_REC ?? "-"}
                         </Badge>
                     </div>
                     <p class="text-xs text-zinc-500">
-                        Order: {credit.ORDER_NUMBER || "-"} · Debitur: {customer?.NAME ?? "-"} ({credit.CUST_CODE || "-"})
+                        Order: {credit.ORDER_NUMBER || "-"} · Debitur: {customer?.NAME ??
+                            "-"} ({credit.CUST_CODE || "-"})
                     </p>
                 </div>
             </div>
@@ -430,13 +448,23 @@
         <!-- Tab 1: All Credit Fields (Editable except ID & LOAN_NUMBER) -->
         {#if activeTab === "fields"}
             <Card class="p-5">
-                <div class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 pb-3">
+                <div
+                    class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 pb-3"
+                >
                     <div>
                         <h2 class="text-sm font-semibold text-zinc-950">
                             Semua Field Credit
                         </h2>
                         <p class="text-xs text-zinc-500">
-                            Semua field dapat diedit kecuali <span class="font-medium text-zinc-700">ID</span> dan <span class="font-medium text-zinc-700">LOAN_NUMBER</span>.
+                            Semua field dapat diedit kecuali <span
+                                class="font-medium text-zinc-700"
+                            >
+                                ID
+                            </span>
+                            dan
+                            <span class="font-medium text-zinc-700">
+                                LOAN_NUMBER
+                            </span>.
                         </p>
                     </div>
                     <div class="flex items-center gap-2">
@@ -444,7 +472,7 @@
                             <Button
                                 variant="outline"
                                 size="sm"
-                                onclick={startEditCredit}
+                                // onclick={startEditCredit}
                             >
                                 Edit Field Credit
                             </Button>
@@ -463,37 +491,56 @@
                                 onclick={saveCreditFields}
                                 disabled={savingCredit}
                             >
-                                {savingCredit ? "Menyimpan..." : "Simpan Perubahan"}
+                                {savingCredit
+                                    ? "Menyimpan..."
+                                    : "Simpan Perubahan"}
                             </Button>
                         {/if}
                     </div>
                 </div>
 
                 {#if !isEditingCredit}
-                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <div
+                        class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+                    >
                         {#each creditEntries as [key, val]}
-                            <div class="rounded-lg border border-zinc-100 bg-zinc-50/70 px-3 py-2">
-                                <div class="text-[11px] font-medium uppercase tracking-wide text-zinc-500">
+                            <div
+                                class="rounded-lg border border-zinc-100 bg-zinc-50/70 px-3 py-2"
+                            >
+                                <div
+                                    class="text-[11px] font-medium uppercase tracking-wide text-zinc-500"
+                                >
                                     {key}
                                 </div>
-                                <div class="mt-0.5 break-all text-sm font-medium text-zinc-900 tabular-nums">
+                                <div
+                                    class="mt-0.5 break-all text-sm font-medium text-zinc-900 tabular-nums"
+                                >
                                     {formatCell(val, key)}
                                 </div>
                             </div>
                         {/each}
                     </div>
                 {:else}
-                    <form onsubmit={saveCreditFields} class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <form
+                        onsubmit={saveCreditFields}
+                        class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+                    >
                         {#each creditEntries as [key]}
                             {@const locked = LOCKED_FIELDS.has(key)}
-                            <div class="rounded-lg border border-zinc-200 bg-white px-3 py-2">
+                            <div
+                                class="rounded-lg border border-zinc-200 bg-white px-3 py-2"
+                            >
                                 <label
                                     for={`credit-${key}`}
                                     class="flex items-center justify-between text-[11px] font-medium uppercase tracking-wide text-zinc-500"
                                 >
                                     <span>{key}</span>
                                     {#if locked}
-                                        <span class="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-500">LOCKED</span>
+                                        <span
+                                            class="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-500"
+                                        >
+                                            LOCKED
+                                        </span>
                                     {/if}
                                 </label>
                                 <input
@@ -515,13 +562,21 @@
             <Card>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-xs">
-                        <thead class="border-b border-zinc-200 bg-zinc-50/80 font-medium text-zinc-500">
+                        <thead
+                            class="border-b border-zinc-200 bg-zinc-50/80 font-medium text-zinc-500"
+                        >
                             <tr>
                                 {#each scheduleColumns as col}
-                                    <th class="whitespace-nowrap px-3 py-3">{col}</th>
+                                    <th class="whitespace-nowrap px-3 py-3">
+                                        {col}
+                                    </th>
                                 {/each}
                                 {#if scheduleColumns.length > 0}
-                                    <th class="sticky right-0 bg-zinc-50 px-3 py-3 text-right">Aksi</th>
+                                    <th
+                                        class="sticky right-0 bg-zinc-50 px-3 py-3 text-right"
+                                    >
+                                        Aksi
+                                    </th>
                                 {/if}
                             </tr>
                         </thead>
@@ -529,7 +584,10 @@
                             {#if schedules.length === 0}
                                 <tr>
                                     <td
-                                        colspan={Math.max(scheduleColumns.length + 1, 1)}
+                                        colspan={Math.max(
+                                            scheduleColumns.length + 1,
+                                            1,
+                                        )}
                                         class="px-4 py-10 text-center text-sm text-zinc-500"
                                     >
                                         Belum ada schedule.
@@ -539,27 +597,43 @@
                                 {#each schedules as row (row.ID)}
                                     <tr class="hover:bg-zinc-50/70">
                                         {#each scheduleColumns as col}
-                                            <td class="whitespace-nowrap px-2.5 py-2 tabular-nums {AMOUNT_FIELDS.has(col.toUpperCase()) ? 'text-right' : ''} text-zinc-800">
+                                            <td
+                                                class="whitespace-nowrap px-2.5 py-2 tabular-nums {AMOUNT_FIELDS.has(
+                                                    col.toUpperCase(),
+                                                )
+                                                    ? 'text-right'
+                                                    : ''} text-zinc-800"
+                                            >
                                                 {#if col === "PAID_FLAG"}
                                                     <Badge
-                                                        variant={row.PAID_FLAG === "PAID"
+                                                        variant={row.PAID_FLAG ===
+                                                        "PAID"
                                                             ? "success"
-                                                            : row.PAID_FLAG === "PENDING"
+                                                            : row.PAID_FLAG ===
+                                                                "PENDING"
                                                               ? "warning"
                                                               : "default"}
                                                     >
-                                                        {row.PAID_FLAG || "UNPAID"}
+                                                        {row.PAID_FLAG ||
+                                                            "UNPAID"}
                                                     </Badge>
                                                 {:else}
                                                     {formatCell(row[col], col)}
                                                 {/if}
                                             </td>
                                         {/each}
-                                        <td class="sticky right-0 bg-white px-3 py-2.5 text-right">
+                                        <td
+                                            class="sticky right-0 bg-white px-3 py-2.5 text-right"
+                                        >
                                             <Button
                                                 variant="outline"
                                                 size="sm"
-                                                onclick={() => openEditRow("schedules", `Edit Schedule Angsuran Ke-${row.INSTALLMENT_COUNT ?? ""}`, row)}
+                                                onclick={() =>
+                                                    openEditRow(
+                                                        "schedules",
+                                                        `Edit Schedule Angsuran Ke-${row.INSTALLMENT_COUNT ?? ""}`,
+                                                        row,
+                                                    )}
                                             >
                                                 Edit
                                             </Button>
@@ -578,13 +652,21 @@
             <Card>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-xs">
-                        <thead class="border-b border-zinc-200 bg-zinc-50/80 font-medium text-zinc-500">
+                        <thead
+                            class="border-b border-zinc-200 bg-zinc-50/80 font-medium text-zinc-500"
+                        >
                             <tr>
                                 {#each arrearsColumns as col}
-                                    <th class="whitespace-nowrap px-3 py-3">{col}</th>
+                                    <th class="whitespace-nowrap px-3 py-3">
+                                        {col}
+                                    </th>
                                 {/each}
                                 {#if arrearsColumns.length > 0}
-                                    <th class="sticky right-0 bg-zinc-50 px-3 py-3 text-right">Aksi</th>
+                                    <th
+                                        class="sticky right-0 bg-zinc-50 px-3 py-3 text-right"
+                                    >
+                                        Aksi
+                                    </th>
                                 {/if}
                             </tr>
                         </thead>
@@ -592,7 +674,10 @@
                             {#if arrears.length === 0}
                                 <tr>
                                     <td
-                                        colspan={Math.max(arrearsColumns.length + 1, 1)}
+                                        colspan={Math.max(
+                                            arrearsColumns.length + 1,
+                                            1,
+                                        )}
                                         class="px-4 py-10 text-center text-sm text-zinc-500"
                                     >
                                         Tidak ada data arrears.
@@ -602,15 +687,28 @@
                                 {#each arrears as row (row.ID)}
                                     <tr class="hover:bg-zinc-50/70">
                                         {#each arrearsColumns as col}
-                                            <td class="whitespace-nowrap px-3 py-2.5 tabular-nums {AMOUNT_FIELDS.has(col.toUpperCase()) ? 'text-right' : ''} text-zinc-800">
+                                            <td
+                                                class="whitespace-nowrap px-3 py-2.5 tabular-nums {AMOUNT_FIELDS.has(
+                                                    col.toUpperCase(),
+                                                )
+                                                    ? 'text-right'
+                                                    : ''} text-zinc-800"
+                                            >
                                                 {formatCell(row[col], col)}
                                             </td>
                                         {/each}
-                                        <td class="sticky right-0 bg-white px-3 py-2.5 text-right">
+                                        <td
+                                            class="sticky right-0 bg-white px-3 py-2.5 text-right"
+                                        >
                                             <Button
                                                 variant="outline"
                                                 size="sm"
-                                                onclick={() => openEditRow("arrears", `Edit Arrears (${row.TRNS_CODE ?? row.START_DATE ?? ""})`, row)}
+                                                onclick={() =>
+                                                    openEditRow(
+                                                        "arrears",
+                                                        `Edit Arrears (${row.TRNS_CODE ?? row.START_DATE ?? ""})`,
+                                                        row,
+                                                    )}
                                             >
                                                 Edit
                                             </Button>
@@ -629,13 +727,21 @@
             <Card>
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-xs">
-                        <thead class="border-b border-zinc-200 bg-zinc-50/80 font-medium text-zinc-500">
+                        <thead
+                            class="border-b border-zinc-200 bg-zinc-50/80 font-medium text-zinc-500"
+                        >
                             <tr>
                                 {#each kwitansiColumns as col}
-                                    <th class="whitespace-nowrap px-3 py-3">{col}</th>
+                                    <th class="whitespace-nowrap px-3 py-3">
+                                        {col}
+                                    </th>
                                 {/each}
                                 {#if kwitansiColumns.length > 0}
-                                    <th class="sticky right-0 bg-zinc-50 px-3 py-3 text-right">Aksi</th>
+                                    <th
+                                        class="sticky right-0 bg-zinc-50 px-3 py-3 text-right"
+                                    >
+                                        Aksi
+                                    </th>
                                 {/if}
                             </tr>
                         </thead>
@@ -643,7 +749,10 @@
                             {#if kwitansi.length === 0}
                                 <tr>
                                     <td
-                                        colspan={Math.max(kwitansiColumns.length + 1, 1)}
+                                        colspan={Math.max(
+                                            kwitansiColumns.length + 1,
+                                            1,
+                                        )}
                                         class="px-4 py-10 text-center text-sm text-zinc-500"
                                     >
                                         Belum ada riwayat kwitansi.
@@ -653,15 +762,28 @@
                                 {#each kwitansi as row (row.ID)}
                                     <tr class="hover:bg-zinc-50/70">
                                         {#each kwitansiColumns as col}
-                                            <td class="whitespace-nowrap px-3 py-2.5 tabular-nums {AMOUNT_FIELDS.has(col.toUpperCase()) ? 'text-right' : ''} text-zinc-800">
+                                            <td
+                                                class="whitespace-nowrap px-3 py-2.5 tabular-nums {AMOUNT_FIELDS.has(
+                                                    col.toUpperCase(),
+                                                )
+                                                    ? 'text-right'
+                                                    : ''} text-zinc-800"
+                                            >
                                                 {formatCell(row[col], col)}
                                             </td>
                                         {/each}
-                                        <td class="sticky right-0 bg-white px-3 py-2.5 text-right">
+                                        <td
+                                            class="sticky right-0 bg-white px-3 py-2.5 text-right"
+                                        >
                                             <Button
                                                 variant="outline"
                                                 size="sm"
-                                                onclick={() => openEditRow("kwitansi", `Edit Kwitansi (${row.NO_TRANSAKSI ?? ""})`, row)}
+                                                onclick={() =>
+                                                    openEditRow(
+                                                        "kwitansi",
+                                                        `Edit Kwitansi (${row.NO_TRANSAKSI ?? ""})`,
+                                                        row,
+                                                    )}
                                             >
                                                 Edit
                                             </Button>
@@ -685,36 +807,61 @@
                 {:else}
                     {#each payments as pay (pay.ID)}
                         <Card class="overflow-hidden">
-                            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-zinc-50/80 px-4 py-3">
+                            <div
+                                class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-zinc-50/80 px-4 py-3"
+                            >
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <span class="text-sm font-semibold text-zinc-950 tabular-nums">
+                                    <span
+                                        class="text-sm font-semibold text-zinc-950 tabular-nums"
+                                    >
                                         {pay.INVOICE || pay.NO_TRX || "-"}
                                     </span>
-                                    <Badge variant={pay.STTS_RCRD === "CANCEL" ? "danger" : "success"}>
+                                    <Badge
+                                        variant={pay.STTS_RCRD === "CANCEL"
+                                            ? "danger"
+                                            : "success"}
+                                    >
                                         {pay.STTS_RCRD || "-"}
                                     </Badge>
                                     <span class="text-xs text-zinc-500">
-                                        {pay.TITLE || pay.ACC_KEY || "-"} · {pay.PAYMENT_METHOD || "-"}
+                                        {pay.TITLE || pay.ACC_KEY || "-"} · {pay.PAYMENT_METHOD ||
+                                            "-"}
                                     </span>
                                 </div>
-                                <div class="text-sm font-semibold text-zinc-950 tabular-nums">
+                                <div
+                                    class="text-sm font-semibold text-zinc-950 tabular-nums"
+                                >
                                     {formatNumber(pay.ORIGINAL_AMOUNT)}
                                 </div>
                             </div>
 
-                            <div class="overflow-x-auto border-b border-zinc-200">
+                            <div
+                                class="overflow-x-auto border-b border-zinc-200"
+                            >
                                 <table class="w-full text-left text-xs">
-                                    <thead class="bg-zinc-50/50 font-medium text-zinc-500">
+                                    <thead
+                                        class="bg-zinc-50/50 font-medium text-zinc-500"
+                                    >
                                         <tr>
                                             {#each paymentColumns as col}
-                                                <th class="whitespace-nowrap px-3 py-2">{col}</th>
+                                                <th
+                                                    class="whitespace-nowrap px-3 py-2"
+                                                >
+                                                    {col}
+                                                </th>
                                             {/each}
                                         </tr>
                                     </thead>
                                     <tbody>
                                         <tr>
                                             {#each paymentColumns as col}
-                                                <td class="whitespace-nowrap px-3 py-2 tabular-nums {AMOUNT_FIELDS.has(col.toUpperCase()) ? 'text-right' : ''} text-zinc-800">
+                                                <td
+                                                    class="whitespace-nowrap px-3 py-2 tabular-nums {AMOUNT_FIELDS.has(
+                                                        col.toUpperCase(),
+                                                    )
+                                                        ? 'text-right'
+                                                        : ''} text-zinc-800"
+                                                >
                                                     {formatCell(pay[col], col)}
                                                 </td>
                                             {/each}
@@ -724,27 +871,52 @@
                             </div>
 
                             <div class="bg-white px-4 py-3">
-                                <p class="mb-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+                                <p
+                                    class="mb-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-500"
+                                >
                                     Payment Detail ({pay.details?.length ?? 0})
                                 </p>
                                 {#if !pay.details || pay.details.length === 0}
-                                    <p class="text-xs text-zinc-400">Tidak ada detail item.</p>
+                                    <p class="text-xs text-zinc-400">
+                                        Tidak ada detail item.
+                                    </p>
                                 {:else}
-                                    <div class="overflow-x-auto rounded-md border border-zinc-200">
+                                    <div
+                                        class="overflow-x-auto rounded-md border border-zinc-200"
+                                    >
                                         <table class="w-full text-left text-xs">
-                                            <thead class="border-b border-zinc-200 bg-zinc-50 font-medium text-zinc-500">
+                                            <thead
+                                                class="border-b border-zinc-200 bg-zinc-50 font-medium text-zinc-500"
+                                            >
                                                 <tr>
                                                     {#each Object.keys(pay.details[0]).filter((k) => isVisibleField(k) && k !== "PAYMENT_ID") as dCol}
-                                                        <th class="whitespace-nowrap px-3 py-2">{dCol}</th>
+                                                        <th
+                                                            class="whitespace-nowrap px-3 py-2"
+                                                        >
+                                                            {dCol}
+                                                        </th>
                                                     {/each}
                                                 </tr>
                                             </thead>
-                                            <tbody class="divide-y divide-zinc-200">
+                                            <tbody
+                                                class="divide-y divide-zinc-200"
+                                            >
                                                 {#each pay.details as det (det.ID)}
-                                                    <tr class="hover:bg-zinc-50/70">
+                                                    <tr
+                                                        class="hover:bg-zinc-50/70"
+                                                    >
                                                         {#each Object.keys(pay.details[0]).filter((k) => isVisibleField(k) && k !== "PAYMENT_ID") as dCol}
-                                                            <td class="whitespace-nowrap px-3 py-2 tabular-nums {AMOUNT_FIELDS.has(dCol.toUpperCase()) ? 'text-right' : ''} text-zinc-800">
-                                                                {formatCell(det[dCol], dCol)}
+                                                            <td
+                                                                class="whitespace-nowrap px-3 py-2 tabular-nums {AMOUNT_FIELDS.has(
+                                                                    dCol.toUpperCase(),
+                                                                )
+                                                                    ? 'text-right'
+                                                                    : ''} text-zinc-800"
+                                                            >
+                                                                {formatCell(
+                                                                    det[dCol],
+                                                                    dCol,
+                                                                )}
                                                             </td>
                                                         {/each}
                                                     </tr>
@@ -764,15 +936,26 @@
 
 <!-- Modal Edit Row (Schedule / Arrears / Kwitansi) -->
 {#if editRowModal}
-    <div class="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 p-4">
-        <Card class="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden">
-            <div class="flex items-center justify-between border-b border-zinc-200 px-6 py-4">
+    <div
+        class="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 p-4"
+    >
+        <Card
+            class="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden"
+        >
+            <div
+                class="flex items-center justify-between border-b border-zinc-200 px-6 py-4"
+            >
                 <div>
                     <h2 class="text-base font-semibold text-zinc-950">
                         {editRowModal.title}
                     </h2>
                     <p class="text-xs text-zinc-500">
-                        Semua field dapat diedit kecuali <span class="font-medium">ID</span> dan <span class="font-medium">LOAN_NUMBER</span>.
+                        Semua field dapat diedit kecuali <span
+                            class="font-medium"
+                        >
+                            ID
+                        </span>
+                        dan <span class="font-medium">LOAN_NUMBER</span>.
                     </p>
                 </div>
                 <Button
@@ -785,18 +968,29 @@
                 </Button>
             </div>
 
-            <form onsubmit={saveRowEdit} class="flex flex-1 flex-col overflow-hidden">
-                <div class="grid flex-1 grid-cols-1 gap-3 overflow-y-auto p-6 sm:grid-cols-2 lg:grid-cols-3">
-                    {#each Object.entries(editRowModal.draft).filter(([key]) => isVisibleField(key)) as [key]}
+            <form
+                onsubmit={saveRowEdit}
+                class="flex flex-1 flex-col overflow-hidden"
+            >
+                <div
+                    class="grid flex-1 grid-cols-1 gap-3 overflow-y-auto p-6 sm:grid-cols-2 lg:grid-cols-3"
+                >
+                    {#each Object.entries(editRowModal.draft).filter( ([key]) => isVisibleField(key), ) as [key]}
                         {@const locked = LOCKED_FIELDS.has(key)}
-                        <div class="rounded-lg border border-zinc-200 bg-white px-3 py-2">
+                        <div
+                            class="rounded-lg border border-zinc-200 bg-white px-3 py-2"
+                        >
                             <label
                                 for={`modal-${key}`}
                                 class="flex items-center justify-between text-[11px] font-medium uppercase tracking-wide text-zinc-500"
                             >
                                 <span>{key}</span>
                                 {#if locked}
-                                    <span class="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-500">LOCKED</span>
+                                    <span
+                                        class="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-500"
+                                    >
+                                        LOCKED
+                                    </span>
                                 {/if}
                             </label>
                             <input
@@ -810,7 +1004,9 @@
                     {/each}
                 </div>
 
-                <div class="flex justify-end gap-2 border-t border-zinc-200 bg-zinc-50 px-6 py-3">
+                <div
+                    class="flex justify-end gap-2 border-t border-zinc-200 bg-zinc-50 px-6 py-3"
+                >
                     <Button
                         variant="outline"
                         onclick={() => (editRowModal = null)}
