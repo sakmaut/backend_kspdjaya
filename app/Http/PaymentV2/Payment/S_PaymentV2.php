@@ -8,7 +8,9 @@ use App\Http\PaymentV2\BungaMenurun\S_BungaMenurunV2;
 use App\Http\PaymentV2\CreditLedger\S_CreditLedgerV2;
 use App\Http\PaymentV2\Kwitansi\S_KwitansiV2;
 use App\Http\PaymentV2\Pelunasan\S_PelunasanV2;
+use App\Http\PaymentV2\StateLog\S_PaymentStateLogV2;
 use App\Http\Resources\R_Kwitansi;
+use App\Models\M_Arrears;
 use App\Models\M_Branch;
 use App\Models\M_Credit;
 use App\Models\M_CreditSchedule;
@@ -34,7 +36,8 @@ class S_PaymentV2
         protected S_CreditLedgerV2 $creditLedger,
         protected S_BungaMenurunV2 $bungaMenurunService,
         protected S_PelunasanV2 $pelunasanService,
-        protected TasksRepository $taskslogging
+        protected TasksRepository $taskslogging,
+        protected S_PaymentStateLogV2 $stateLog
     ) {}
 
     public function storeAngsuran(Request $request)
@@ -51,6 +54,8 @@ class S_PaymentV2
         if (isset($request->struktur) && is_array($request->struktur) && !empty($request->struktur)) {
             $rows = $request->struktur;
             $this->kwitansiService->saveAngsuranStructureDetails($noInv, $rows, $isDiscount);
+
+            $this->captureAngsuranSnapshots($noInv, $rows, $request->user()->id ?? null);
 
             if ($isCash && !$isDiscount && !$isCollector) {
                 $this->executeInstallmentBatch($rows, $request, $branch, $noInv);
@@ -432,6 +437,11 @@ class S_PaymentV2
             'AUTH_DATE' => Carbon::now(),
         ]);
 
+        // Fast path: 1-row JSON snapshot restore (no calculateArrears() recalculation)
+        if ($this->stateLog->restore($noInv, $loanNumber)) {
+            return;
+        }
+
         $details = M_KwitansiStructurDetail::where([
             'no_invoice' => $noInv,
             'loan_number' => $loanNumber,
@@ -496,6 +506,40 @@ class S_PaymentV2
         $credit = M_Credit::where('LOAN_NUMBER', $loanNumber)->whereIn('STATUS', ['A', 'D'])->first();
         if ($credit) {
             $this->creditLedger->revertTotals($credit, $ttlPrincipal, $ttlInterest, $ttlDenda, 0, 0, 0, $request->user()->id);
+        }
+    }
+
+    protected function captureAngsuranSnapshots(string $noInv, array $rows, mixed $createdBy): void
+    {
+        $loanNumbers = collect($rows)->pluck('loan_number')->filter()->map(fn($v) => (string) $v)->unique()->values()->all();
+        if (empty($loanNumbers)) {
+            return;
+        }
+
+        $credits = $this->repository->getCreditsByLoansKeyed($loanNumbers);
+        $schedulesByLoan = M_CreditSchedule::whereIn('LOAN_NUMBER', $loanNumbers)
+            ->orderBy('PAYMENT_DATE', 'asc')
+            ->get()
+            ->groupBy('LOAN_NUMBER');
+        $arrearsByLoan = M_Arrears::whereIn('LOAN_NUMBER', $loanNumbers)
+            ->orderBy('START_DATE', 'asc')
+            ->get()
+            ->groupBy('LOAN_NUMBER');
+
+        foreach ($loanNumbers as $loanNumber) {
+            $credit = $credits->get($loanNumber);
+            if (!$credit) {
+                continue;
+            }
+            $this->stateLog->capture(
+                $noInv,
+                $loanNumber,
+                'angsuran',
+                $credit,
+                $schedulesByLoan->get($loanNumber, collect()),
+                $arrearsByLoan->get($loanNumber, collect()),
+                $createdBy
+            );
         }
     }
 

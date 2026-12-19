@@ -64,18 +64,19 @@ class S_CreditLedgerV2
 
     public function refreshInstallmentStatus(string $loanNumber): void
     {
-        $credit = M_Credit::where('LOAN_NUMBER', (string) $loanNumber)->first();
+        $loanNumber = (string) $loanNumber;
+        $credit = M_Credit::where('LOAN_NUMBER', $loanNumber)->first();
         if (!$credit) {
             return;
         }
 
-        $unpaidSchedules = M_CreditSchedule::where('LOAN_NUMBER', (string) $loanNumber)
+        $this->closeZeroBalanceArrears($loanNumber);
+
+        $unpaidSchedules = M_CreditSchedule::where('LOAN_NUMBER', $loanNumber)
             ->where(fn($q) => $q->whereNull('PAID_FLAG')->orWhere('PAID_FLAG', '!=', 'PAID'))
             ->count();
 
-        $activeArrears = M_Arrears::where('LOAN_NUMBER', (string) $loanNumber)
-            ->whereIn('STATUS_REC', ['A', 'PENDING'])
-            ->count();
+        $activeArrears = $this->countActiveArrearsWithBalance($loanNumber);
 
         $isDone = ($unpaidSchedules === 0 && $activeArrears === 0);
 
@@ -87,18 +88,38 @@ class S_CreditLedgerV2
 
     public function isLoanFullySettled(M_Credit $credit, float $addedPrincipal = 0, float $addedInterest = 0): bool
     {
-        $unpaidSchedules = M_CreditSchedule::where('LOAN_NUMBER', (string) $credit->LOAN_NUMBER)
+        $loanNumber = (string) $credit->LOAN_NUMBER;
+        $this->closeZeroBalanceArrears($loanNumber);
+
+        $unpaidSchedules = M_CreditSchedule::where('LOAN_NUMBER', $loanNumber)
             ->where(fn($q) => $q->whereNull('PAID_FLAG')->orWhere('PAID_FLAG', '!=', 'PAID'))
             ->count();
 
-        $activeArrears = M_Arrears::where('LOAN_NUMBER', (string) $credit->LOAN_NUMBER)
-            ->whereIn('STATUS_REC', ['A', 'PENDING'])
-            ->count();
+        $activeArrears = $this->countActiveArrearsWithBalance($loanNumber);
 
         $totalOriginal = (float) $credit->PCPL_ORI + (float) $credit->INTRST_ORI;
         $totalPaid = (float) $credit->PAID_PRINCIPAL + (float) $credit->PAID_INTEREST + $addedPrincipal + $addedInterest;
 
         return $totalOriginal <= $totalPaid && $unpaidSchedules === 0 && $activeArrears === 0;
+    }
+
+    protected function countActiveArrearsWithBalance(string $loanNumber): int
+    {
+        return M_Arrears::where('LOAN_NUMBER', $loanNumber)
+            ->whereIn('STATUS_REC', ['A', 'PENDING'])
+            ->whereRaw('(COALESCE(PAST_DUE_PENALTY, 0) - COALESCE(PAID_PENALTY, 0) - COALESCE(WOFF_PENALTY, 0)) > 0')
+            ->count();
+    }
+
+    protected function closeZeroBalanceArrears(string $loanNumber): void
+    {
+        M_Arrears::where('LOAN_NUMBER', $loanNumber)
+            ->whereIn('STATUS_REC', ['A', 'PENDING'])
+            ->whereRaw('(COALESCE(PAST_DUE_PENALTY, 0) - COALESCE(PAID_PENALTY, 0) - COALESCE(WOFF_PENALTY, 0)) <= 0')
+            ->update([
+                'STATUS_REC' => 'S',
+                'UPDATED_AT' => Carbon::now('Asia/Jakarta'),
+            ]);
     }
 
     public function revertTotals(

@@ -136,6 +136,12 @@ class S_ArrearsV2
                 - (float) ($arrear->WOFF_PENALTY ?? 0);
 
             if ($sisaPenalty <= 0.0) {
+                if (in_array((string) $arrear->STATUS_REC, ['A', 'PENDING'], true)) {
+                    $arrear->update([
+                        'STATUS_REC' => 'S',
+                        'UPDATED_AT' => $now,
+                    ]);
+                }
                 continue;
             }
 

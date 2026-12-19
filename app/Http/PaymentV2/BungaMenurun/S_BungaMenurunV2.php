@@ -11,6 +11,7 @@ use App\Http\Controllers\Repositories\TasksLogging\TasksRepository;
 use App\Http\PaymentV2\Arrears\S_ArrearsV2;
 use App\Http\PaymentV2\CreditLedger\S_CreditLedgerV2;
 use App\Http\PaymentV2\Kwitansi\S_KwitansiV2;
+use App\Http\PaymentV2\StateLog\S_PaymentStateLogV2;
 use App\Http\Resources\R_Kwitansi;
 use App\Models\M_Arrears;
 use App\Models\M_Credit;
@@ -34,7 +35,8 @@ class S_BungaMenurunV2
         protected TasksRepository $taskslogging,
         protected S_CreditBefore $s_creditBefore,
         protected S_CreditScheduleBefore $s_creditScheduleBefore,
-        protected S_ArrearsBefore $s_arrearsBefore
+        protected S_ArrearsBefore $s_arrearsBefore,
+        protected S_PaymentStateLogV2 $stateLog
     ) {}
 
     public function resolveRate(M_Credit $credit): float
@@ -223,6 +225,11 @@ class S_BungaMenurunV2
             ->whereRaw('RIGHT(INVOICE, 9) >= RIGHT(?, 9)', [$noInv])
             ->update(['STTS_RCRD' => 'CANCEL']);
 
+        // Fast path: 1-row JSON snapshot restore from payment_state_logs
+        if ($this->stateLog->restore($noInv, $loanNumber)) {
+            return;
+        }
+
         $scheduleBefore = $this->s_creditScheduleBefore->getDataCreditSchedule($loanNumber, $noInv);
         $arrearsBefore = $this->s_arrearsBefore->getDataArrears($noInv);
         $creditBefore = $this->s_creditBefore->getDataCredit($loanNumber, $noInv);
@@ -388,63 +395,15 @@ class S_BungaMenurunV2
 
     protected function captureSnapshot(M_Credit $credit, $schedules, $arrears, string $noInv): void
     {
-        $createdBy = request()->user()->id ?? null;
-
-        $scheduleRows = [];
-        foreach ($schedules as $data) {
-            $scheduleRows[] = [
-                'ID' => Uuid::uuid7()->toString(),
-                'NO_INVOICE' => $noInv,
-                'LOAN_NUMBER' => $data->LOAN_NUMBER ?? '',
-                'INSTALLMENT_COUNT' => $data->INSTALLMENT_COUNT ?? 0,
-                'PAYMENT_DATE' => $data->PAYMENT_DATE ?? null,
-                'PRINCIPAL' => $data->PRINCIPAL ?? 0,
-                'INTEREST' => $data->INTEREST ?? 0,
-                'INSTALLMENT' => $data->INSTALLMENT ?? 0,
-                'PRINCIPAL_REMAINS' => $data->PRINCIPAL_REMAINS ?? 0,
-                'PAYMENT_VALUE_PRINCIPAL' => $data->PAYMENT_VALUE_PRINCIPAL ?? 0,
-                'PAYMENT_VALUE_INTEREST' => $data->PAYMENT_VALUE_INTEREST ?? 0,
-                'DISCOUNT_PRINCIPAL' => $data->DISCOUNT_PRINCIPAL ?? 0,
-                'DISCOUNT_INTEREST' => $data->DISCOUNT_INTEREST ?? 0,
-                'INSUFFICIENT_PAYMENT' => $data->INSUFFICIENT_PAYMENT ?? 0,
-                'PAYMENT_VALUE' => $data->PAYMENT_VALUE ?? 0,
-                'PAID_FLAG' => $data->PAID_FLAG ?? '',
-                'CREATED_BY' => $createdBy,
-            ];
-        }
-        if (!empty($scheduleRows)) {
-            M_CreditScheduleBefore::insert($scheduleRows);
-        }
-
-        $arrearRows = [];
-        foreach ($arrears as $data) {
-            $arrearRows[] = [
-                'ID' => Uuid::uuid7()->toString(),
-                'NO_INVOICE' => $noInv,
-                'STATUS_REC' => $data->STATUS_REC,
-                'LOAN_NUMBER' => $data->LOAN_NUMBER,
-                'START_DATE' => $data->START_DATE,
-                'END_DATE' => $data->END_DATE,
-                'PAST_DUE_PCPL' => $data->PAST_DUE_PCPL,
-                'PAST_DUE_INTRST' => $data->PAST_DUE_INTRST,
-                'PAST_DUE_PENALTY' => $data->PAST_DUE_PENALTY,
-                'PAID_PCPL' => $data->PAID_PCPL,
-                'PAID_INT' => $data->PAID_INT,
-                'PAID_PENALTY' => $data->PAID_PENALTY,
-                'WOFF_PCPL' => $data->WOFF_PCPL,
-                'WOFF_INT' => $data->WOFF_INT,
-                'WOFF_PENALTY' => $data->WOFF_PENALTY,
-                'PENALTY_RATE' => $data->PENALTY_RATE,
-                'TRNS_CODE' => $data->TRNS_CODE,
-                'CREATED_AT' => $data->CREATED_AT,
-                'UPDATED_AT' => $data->UPDATED_AT,
-            ];
-        }
-        if (!empty($arrearRows)) {
-            M_ArrearsBefore::insert($arrearRows);
-        }
-
-        $this->s_creditBefore->created($credit, $noInv);
+        $this->stateLog->capture(
+            $noInv,
+            (string) $credit->LOAN_NUMBER,
+            'pokok_sebagian',
+            $credit,
+            $schedules,
+            $arrears,
+            request()->user()->id ?? null
+        );
     }
 
     protected function markPendingFromAllocations(string $loanNumber, array $allocations): void

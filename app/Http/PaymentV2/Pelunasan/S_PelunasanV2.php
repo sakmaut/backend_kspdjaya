@@ -6,6 +6,7 @@ use App\Http\Controllers\Repositories\TasksLogging\TasksRepository;
 use App\Http\PaymentV2\Arrears\S_ArrearsV2;
 use App\Http\PaymentV2\CreditLedger\S_CreditLedgerV2;
 use App\Http\PaymentV2\Kwitansi\S_KwitansiV2;
+use App\Http\PaymentV2\StateLog\S_PaymentStateLogV2;
 use App\Http\Resources\R_KwitansiPelunasan;
 use App\Models\M_Branch;
 use App\Models\M_Credit;
@@ -27,7 +28,8 @@ class S_PelunasanV2
         protected S_KwitansiV2 $kwitansiService,
         protected S_ArrearsV2 $arrearsService,
         protected S_CreditLedgerV2 $creditLedger,
-        protected TasksRepository $taskslogging
+        protected TasksRepository $taskslogging,
+        protected S_PaymentStateLogV2 $stateLog
     ) {}
 
     public function getSummary(string $loanNumber): array
@@ -65,6 +67,18 @@ class S_PelunasanV2
                 $this->creditLedger->ensureBlacklisted($credit, $noInv);
             }
         }
+
+        $schedulesSnapshot = M_CreditSchedule::where('LOAN_NUMBER', $loanNumber)->orderBy('PAYMENT_DATE', 'asc')->get();
+        $arrearsSnapshot = $this->arrearsService->getByLoan($loanNumber);
+        $this->stateLog->capture(
+            $noInv,
+            $loanNumber,
+            'pelunasan',
+            $credit,
+            $schedulesSnapshot,
+            $arrearsSnapshot,
+            $request->user()->id ?? null
+        );
 
         M_CreditSchedule::where('LOAN_NUMBER', $loanNumber)
             ->where(fn($q) => $q->where('PAID_FLAG', '!=', 'PAID')->orWhereNull('PAID_FLAG'))
@@ -234,6 +248,11 @@ class S_PelunasanV2
 
         $kwitansi->update(['STTS_PAYMENT' => 'CANCEL']);
         M_Payment::where('INVOICE', $noInv)->update(['STTS_RCRD' => 'CANCEL']);
+
+        // Fast path: 1-row JSON snapshot restore (no calculateArrears() recalculation)
+        if ($this->stateLog->restore($noInv, $loanNumber)) {
+            return;
+        }
 
         $credit = M_Credit::where('LOAN_NUMBER', $loanNumber)->first();
         if ($credit) {
