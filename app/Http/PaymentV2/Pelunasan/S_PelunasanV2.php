@@ -112,6 +112,7 @@ class S_PelunasanV2
 
         $schedulesByDate = M_CreditSchedule::where('LOAN_NUMBER', $loanNumber)->get()->keyBy('PAYMENT_DATE');
         $arrearsByDate = $this->arrearsService->getByLoan($loanNumber)->keyBy('START_DATE');
+        $schedulesBuffer = [];
         $paymentsBuffer = [];
         $paymentDetailsBuffer = [];
         $now = Carbon::now('Asia/Jakarta');
@@ -197,7 +198,7 @@ class S_PelunasanV2
                     $ttlPay = $p + $i + $dp + $di;
                     $insuff = (float) $schedule->INSTALLMENT - $ttlPay;
 
-                    $schedule->update([
+                    $schedulesBuffer[] = array_merge($schedule->getAttributes(), [
                         'PAYMENT_VALUE_PRINCIPAL' => $p,
                         'PAYMENT_VALUE_INTEREST' => $i,
                         'DISCOUNT_PRINCIPAL' => $dp,
@@ -217,6 +218,22 @@ class S_PelunasanV2
             $ttlDiscPokok += (float) ($res['diskon_pokok'] ?? 0);
             $ttlDiscBunga += (float) ($res['diskon_bunga'] ?? 0);
             $ttlDiscDenda += (float) ($res['diskon_denda'] ?? 0);
+        }
+
+        if (!empty($schedulesBuffer)) {
+            M_CreditSchedule::upsert(
+                $schedulesBuffer,
+                ['ID'],
+                [
+                    'PAYMENT_VALUE_PRINCIPAL',
+                    'PAYMENT_VALUE_INTEREST',
+                    'DISCOUNT_PRINCIPAL',
+                    'DISCOUNT_INTEREST',
+                    'PAID_FLAG',
+                    'INSUFFICIENT_PAYMENT',
+                    'PAYMENT_VALUE',
+                ]
+            );
         }
 
         if (!empty($paymentsBuffer)) {

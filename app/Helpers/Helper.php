@@ -174,20 +174,58 @@ if (!function_exists('generateCodeKwitansi')) {
     {
         $branchId = $request->input('CABANG', $request->input('cabang')) ?? $request->user()->branch_id;
         $branch = M_Branch::findOrFail($branchId);
-        $branchCodeNumber = $branch->CODE_NUMBER;
+        $branchCodeNumber = (string) $branch->CODE_NUMBER;
 
         $prefix = $prefix ?? '';
         $prefixWithHyphen = $prefix . '-';
+        $lastSequence = null;
 
-        $latestRecord = DB::table($table)
-            ->select($column)
-            ->where($column, 'like', '%' . $branchCodeNumber . '%')
-            ->orderByRaw("CAST(SUBSTRING($column, -5) AS UNSIGNED) DESC")
-            ->first();
+        if (\Illuminate\Support\Facades\Schema::hasTable('kwitansi_sequences')) {
+            $seqRow = DB::table('kwitansi_sequences')
+                ->where('table_name', $table)
+                ->where('branch_code_number', $branchCodeNumber)
+                ->lockForUpdate()
+                ->first();
 
-        $lastSequence = $latestRecord
-            ? (int) substr($latestRecord->$column, -5) + 1
-            : 1;
+            if ($seqRow) {
+                $lastSequence = (int) $seqRow->last_sequence + 1;
+                DB::table('kwitansi_sequences')
+                    ->where('id', $seqRow->id)
+                    ->update([
+                        'last_sequence' => $lastSequence,
+                        'updated_at' => now(),
+                    ]);
+            } else {
+                $latestRecord = DB::table($table)
+                    ->select($column)
+                    ->where($column, 'like', '%' . $branchCodeNumber . '%')
+                    ->orderByRaw("CAST(SUBSTRING($column, -5) AS UNSIGNED) DESC")
+                    ->first();
+
+                $lastSequence = $latestRecord
+                    ? (int) substr($latestRecord->$column, -5) + 1
+                    : 1;
+
+                DB::table('kwitansi_sequences')->insert([
+                    'table_name' => $table,
+                    'branch_code_number' => $branchCodeNumber,
+                    'last_sequence' => $lastSequence,
+                    'updated_at' => now(),
+                ]);
+            }
+        }
+
+        if ($lastSequence === null) {
+            $latestRecord = DB::table($table)
+                ->select($column)
+                ->where($column, 'like', '%' . $branchCodeNumber . '%')
+                ->orderByRaw("CAST(SUBSTRING($column, -5) AS UNSIGNED) DESC")
+                ->first();
+
+            $lastSequence = $latestRecord
+                ? (int) substr($latestRecord->$column, -5) + 1
+                : 1;
+        }
 
         $year = date('y');
         $month = date('m');

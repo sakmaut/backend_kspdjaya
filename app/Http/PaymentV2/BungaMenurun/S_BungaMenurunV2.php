@@ -149,6 +149,7 @@ class S_BungaMenurunV2
 
         $paymentsBuffer = [];
         $paymentDetailsBuffer = [];
+        $schedulesBuffer = [];
         $today = date('Y-m-d');
 
         foreach ($details as $detail) {
@@ -165,8 +166,29 @@ class S_BungaMenurunV2
                 $detail,
                 $kwitansi,
                 $today,
+                $schedulesBuffer,
                 $paymentsBuffer,
                 $paymentDetailsBuffer
+            );
+        }
+
+        if (!empty($schedulesBuffer)) {
+            M_CreditSchedule::upsert(
+                $schedulesBuffer,
+                ['ID'],
+                [
+                    'PRINCIPAL',
+                    'INTEREST',
+                    'INSTALLMENT',
+                    'PRINCIPAL_REMAINS',
+                    'PAYMENT_VALUE_PRINCIPAL',
+                    'PAYMENT_VALUE_INTEREST',
+                    'DISCOUNT_PRINCIPAL',
+                    'DISCOUNT_INTEREST',
+                    'INSUFFICIENT_PAYMENT',
+                    'PAYMENT_VALUE',
+                    'PAID_FLAG',
+                ]
             );
         }
 
@@ -438,6 +460,7 @@ class S_BungaMenurunV2
         $detail,
         M_Kwitansi $kwitansi,
         string $today,
+        array &$schedulesBuffer,
         array &$paymentsBuffer,
         array &$paymentDetailsBuffer
     ): void {
@@ -478,7 +501,16 @@ class S_BungaMenurunV2
             $fields['PAID_FLAG'] = $insufficient == 0.0 ? 'PAID' : '';
         }
 
-        $schedule->update($fields);
+        $hasChanges = false;
+        foreach ($fields as $col => $val) {
+            if ((string) ($schedule->getAttribute($col) ?? '') !== (string) ($val ?? '')) {
+                $hasChanges = true;
+                break;
+            }
+        }
+        if ($hasChanges) {
+            $schedulesBuffer[] = array_merge($schedule->getAttributes(), $fields);
+        }
 
         $this->arrearsService->applyDecliningArrear(
             $arrear,

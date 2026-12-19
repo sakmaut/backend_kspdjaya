@@ -280,6 +280,7 @@ class S_PaymentV2
         $arrearsByLoanDate = $this->arrearsService->getByLoansKeyed($loanNumbers);
 
         $isDiscount = strtolower((string) $request->diskon_flag) === 'ya' && !empty($request->diskon_flag);
+        $schedulesBuffer = [];
         $paymentsBuffer = [];
         $paymentDetailsBuffer = [];
         $creditTotals = [];
@@ -304,6 +305,7 @@ class S_PaymentV2
                 $res,
                 $uid,
                 $interestFirst,
+                $schedulesBuffer,
                 $paymentDetailsBuffer
             );
 
@@ -362,6 +364,20 @@ class S_PaymentV2
             }
         }
 
+        if (!empty($schedulesBuffer)) {
+            M_CreditSchedule::upsert(
+                $schedulesBuffer,
+                ['ID'],
+                [
+                    'PAYMENT_VALUE_PRINCIPAL',
+                    'PAYMENT_VALUE_INTEREST',
+                    'INSUFFICIENT_PAYMENT',
+                    'PAYMENT_VALUE',
+                    'PAID_FLAG',
+                ]
+            );
+        }
+
         if (!empty($paymentsBuffer)) {
             M_Payment::insert($paymentsBuffer);
         }
@@ -393,6 +409,7 @@ class S_PaymentV2
         $res,
         string $uid,
         bool $interestFirst,
+        array &$schedulesBuffer,
         array &$paymentDetailsBuffer
     ): array {
         $byrAngsuran = (float) $res['bayar_angsuran'];
@@ -446,7 +463,7 @@ class S_PaymentV2
             ? ($totalPaid - (float) $schedule->INSTALLMENT)
             : 0;
 
-        $schedule->update([
+        $schedulesBuffer[] = array_merge($schedule->getAttributes(), [
             'PAYMENT_VALUE_PRINCIPAL' => $newPrincipal,
             'PAYMENT_VALUE_INTEREST' => $newInterest,
             'INSUFFICIENT_PAYMENT' => $insufficient,

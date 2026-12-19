@@ -248,13 +248,14 @@ class S_KwitansiV2
 
     public function saveAngsuranStructureDetails(string $noInv, array $rows, bool $isDiscount): void
     {
+        $insertRows = [];
         foreach ($rows as $res) {
             if ($res['bayar_angsuran'] != 0 || $res['bayar_denda'] != 0 || $isDiscount) {
-                M_KwitansiStructurDetail::firstOrCreate([
+                $insertRows[] = [
+                    'id' => Uuid::uuid7()->toString(),
                     'no_invoice' => $noInv,
                     'key' => $res['key'] ?? '',
                     'loan_number' => (string) ($res['loan_number'] ?? ''),
-                ], [
                     'angsuran_ke' => $res['angsuran_ke'] ?? '',
                     'tgl_angsuran' => $res['tgl_angsuran'] ?? '',
                     'principal' => $res['principal'] ?? '',
@@ -271,8 +272,12 @@ class S_KwitansiV2
                     'flag' => $res['flag'] ?? '',
                     'denda' => $res['denda'] ?? '',
                     'diskon_denda' => $isDiscount ? (float) $res['denda'] - (float) $res['bayar_denda'] : 0,
-                ]);
+                ];
             }
+        }
+
+        if (!empty($insertRows)) {
+            M_KwitansiStructurDetail::insert($insertRows);
         }
     }
 }
