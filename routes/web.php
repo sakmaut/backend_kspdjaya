@@ -6,6 +6,8 @@ use App\Http\WEB\CreditWebController;
 use App\Http\WEB\DashboardWebController;
 use App\Http\WEB\HandleInertiaRequests;
 use App\Http\WEB\MasterMenuWebController;
+use App\Http\WEB\Monitoring\CustomerLoanHistoryController;
+use App\Http\WEB\Monitoring\OrderMonitoringController;
 use App\Http\WEB\UserWebController;
 use App\Http\WEB\WebAuthMiddleware;
 use Illuminate\Support\Facades\Route;
@@ -38,5 +40,10 @@ Route::middleware([HandleInertiaRequests::class])->group(function () {
         Route::post('/web/master-menus', [MasterMenuWebController::class, 'store'])->name('web.menus.store');
         Route::put('/web/master-menus/{id}', [MasterMenuWebController::class, 'update'])->name('web.menus.update');
         Route::delete('/web/master-menus/{id}', [MasterMenuWebController::class, 'destroy'])->name('web.menus.destroy');
+
+        Route::get('/monitoring/orders', [OrderMonitoringController::class, 'index'])->name('web.monitoring.orders.index');
+        Route::get('/monitoring/orders/{order}', [OrderMonitoringController::class, 'show'])->name('web.monitoring.orders.show');
+        Route::get('/monitoring/orders/{order}/loan-history', [CustomerLoanHistoryController::class, 'index'])->name('web.monitoring.orders.loan_history');
+        Route::get('/monitoring/orders/{order}/documents/{document}', [OrderMonitoringController::class, 'streamDocument'])->name('web.monitoring.orders.document');
     });
 });
