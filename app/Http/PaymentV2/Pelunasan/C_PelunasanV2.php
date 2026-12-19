@@ -21,7 +21,8 @@ class C_PelunasanV2 extends Controller
             $data = $this->service->getSummary((string) $request->loan_number);
             return response()->json($data, 200);
         } catch (Exception $e) {
-            return response()->json(['message' => $e->getMessage(), 'status' => 500], 500);
+            $code = $e->getCode() === 422 ? 422 : 500;
+            return response()->json(['message' => $e->getMessage(), 'status' => $code], $code);
         }
     }
 

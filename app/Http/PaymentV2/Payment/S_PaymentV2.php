@@ -42,6 +42,18 @@ class S_PaymentV2
 
     public function storeAngsuran(Request $request)
     {
+        $loanNumbersToCheck = collect($request->struktur ?? [])
+            ->pluck('loan_number')
+            ->filter()
+            ->push($request->no_facility)
+            ->filter()
+            ->map(fn($v) => (string) $v)
+            ->unique();
+
+        foreach ($loanNumbersToCheck as $loanToCheck) {
+            $this->kwitansiService->ensureNoPendingTransaction($loanToCheck);
+        }
+
         $noInv = generateCodeKwitansi($request, 'kwitansi', 'NO_TRANSAKSI', 'INV');
         $branchId = $request->cabang ?? $request->user()->branch_id;
         $branch = M_Branch::findOrFail($branchId);

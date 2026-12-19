@@ -11,6 +11,7 @@ use App\Models\M_KwitansiDetailPelunasan;
 use App\Models\M_KwitansiStructurDetail;
 use App\Services\Kwitansi\KwitansiService;
 use Carbon\Carbon;
+use Exception;
 use Illuminate\Http\Request;
 use Ramsey\Uuid\Uuid;
 
@@ -20,6 +21,21 @@ class S_KwitansiV2
         protected KwitansiService $kwitansiService,
         protected R_KwitansiV2 $repository
     ) {}
+
+    public function ensureNoPendingTransaction(string $loanNumber): void
+    {
+        $pending = M_Kwitansi::where('LOAN_NUMBER', (string) $loanNumber)
+            ->whereIn('STTS_PAYMENT', ['PENDING', 'WAITING CANCEL'])
+            ->lockForUpdate()
+            ->first();
+
+        if ($pending) {
+            throw new Exception(
+                "Kontrak {$loanNumber} masih memiliki transaksi {$pending->STTS_PAYMENT} ({$pending->NO_TRANSAKSI}). Selesaikan/approve terlebih dahulu.",
+                422
+            );
+        }
+    }
 
     public function getPaymentList(Request $request)
     {

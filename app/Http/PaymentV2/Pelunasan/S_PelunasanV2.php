@@ -55,6 +55,8 @@ class S_PelunasanV2
         }
 
         $loanNumber = (string) $request->LOAN_NUMBER;
+        $this->kwitansiService->ensureNoPendingTransaction($loanNumber);
+
         $noInv = generateCodeKwitansi($request, 'kwitansi', 'NO_TRANSAKSI', 'INV');
         $credit = M_Credit::where('LOAN_NUMBER', $loanNumber)->firstOrFail();
         $customer = M_Customer::where('CUST_CODE', $credit->CUST_CODE)->firstOrFail();

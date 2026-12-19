@@ -70,6 +70,9 @@ class S_BungaMenurunV2
             throw new Exception('Parameter Is 0');
         }
 
+        $loanNumber = (string) $request->LOAN_NUMBER;
+        $this->kwitansiService->ensureNoPendingTransaction($loanNumber);
+
         $kwitansi = $this->kwitansiService->createPokokSebagian($request);
         $metode = trim((string) ($kwitansi->METODE_PEMBAYARAN ?? ''));
         if ($metode === '') {

@@ -3,13 +3,27 @@
 namespace App\Http\PaymentV2\Pelunasan;
 
 use App\Models\M_Credit;
+use App\Models\M_Kwitansi;
+use Exception;
 use Illuminate\Support\Facades\DB;
 
 class R_PelunasanV2
 {
     public function getSummary(string $loanNumber): array
     {
-        $credit = M_Credit::where('LOAN_NUMBER', (string) $loanNumber)->firstOrFail();
+        $loanNumber = (string) $loanNumber;
+        $pending = M_Kwitansi::where('LOAN_NUMBER', $loanNumber)
+            ->whereIn('STTS_PAYMENT', ['PENDING', 'WAITING CANCEL'])
+            ->first();
+
+        if ($pending) {
+            throw new Exception(
+                "Kontrak {$loanNumber} masih memiliki transaksi {$pending->STTS_PAYMENT} ({$pending->NO_TRANSAKSI}). Selesaikan/approve terlebih dahulu.",
+                422
+            );
+        }
+
+        $credit = M_Credit::where('LOAN_NUMBER', $loanNumber)->firstOrFail();
 
         if (strtolower((string) $credit->CREDIT_TYPE) === 'bunga_menurun') {
             return $this->getDecliningSummary((string) $loanNumber);
