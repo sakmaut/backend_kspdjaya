@@ -21,7 +21,7 @@
 
     function applyFilters(page = 1) {
         router.get(
-            "/",
+            "/credits",
             {
                 q: q || undefined,
                 status: status || undefined,

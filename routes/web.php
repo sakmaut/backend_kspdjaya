@@ -3,6 +3,7 @@
 use App\Http\WEB\AuthWebController;
 use App\Http\WEB\CreditDetailUpdateWebController;
 use App\Http\WEB\CreditWebController;
+use App\Http\WEB\DashboardWebController;
 use App\Http\WEB\HandleInertiaRequests;
 use App\Http\WEB\WebAuthMiddleware;
 use Illuminate\Support\Facades\Route;
@@ -13,7 +14,8 @@ Route::middleware([HandleInertiaRequests::class])->group(function () {
     Route::post('/logout', [AuthWebController::class, 'logout'])->name('web.logout');
 
     Route::middleware([WebAuthMiddleware::class])->group(function () {
-        Route::get('/', [CreditWebController::class, 'index'])->name('web.credits.index');
+        Route::get('/', [DashboardWebController::class, 'index'])->name('web.dashboard');
+        Route::get('/dashboard', [DashboardWebController::class, 'index'])->name('web.dashboard.alias');
         Route::get('/credits', [CreditWebController::class, 'index'])->name('web.credits.list');
         Route::get('/credits/{id}', [CreditWebController::class, 'show'])->name('web.credits.show');
         Route::put('/credits/{id}', [CreditDetailUpdateWebController::class, 'updateCredit'])->name('web.credits.update');

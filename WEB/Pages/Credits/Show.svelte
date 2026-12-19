@@ -340,7 +340,7 @@
                 <Button
                     variant="outline"
                     size="sm"
-                    onclick={() => router.visit("/")}
+                    onclick={() => router.visit("/credits")}
                 >
                     ← Kembali
                 </Button>

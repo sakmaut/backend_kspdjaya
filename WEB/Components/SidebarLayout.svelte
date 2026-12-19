@@ -15,12 +15,12 @@
         router.post("/logout");
     }
 
-    function isActive(url) {
-        return (
-            currentPath === url ||
-            (currentPath === "/" && url === "/credits") ||
-            currentPath.startsWith("/credits")
-        );
+    function isDashboardActive() {
+        return currentPath === "/" || currentPath === "/dashboard";
+    }
+
+    function isCreditsActive() {
+        return currentPath.startsWith("/credits");
     }
 
     async function toggleFullscreen() {
@@ -70,11 +70,39 @@
                 <!-- Navigation Menu -->
                 <nav class="flex flex-col gap-2 w-full {isSidebarOpen ? '' : 'items-center'}">
                     <a
+                        href="/"
+                        title="Dashboard"
+                        class="flex items-center gap-3 rounded-2xl transition-all {isSidebarOpen
+                            ? 'px-3.5 py-2.5 w-full'
+                            : 'h-11 w-11 justify-center'} {isDashboardActive()
+                            ? 'bg-white text-emerald-700 font-semibold shadow-lg shadow-emerald-950/20'
+                            : 'text-emerald-100 hover:bg-white/10 hover:text-white'}"
+                    >
+                        <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            class="h-5 w-5 flex-shrink-0"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                        >
+                            <path
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                stroke-width="2"
+                                d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"
+                            />
+                        </svg>
+                        {#if isSidebarOpen}
+                            <span class="text-sm truncate">Dashboard</span>
+                        {/if}
+                    </a>
+
+                    <a
                         href="/credits"
                         title="Credit / Pinjaman"
                         class="flex items-center gap-3 rounded-2xl transition-all {isSidebarOpen
                             ? 'px-3.5 py-2.5 w-full'
-                            : 'h-11 w-11 justify-center'} {isActive('/credits')
+                            : 'h-11 w-11 justify-center'} {isCreditsActive()
                             ? 'bg-white text-emerald-700 font-semibold shadow-lg shadow-emerald-950/20'
                             : 'text-emerald-100 hover:bg-white/10 hover:text-white'}"
                     >
