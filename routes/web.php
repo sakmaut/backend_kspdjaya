@@ -5,6 +5,8 @@ use App\Http\WEB\CreditDetailUpdateWebController;
 use App\Http\WEB\CreditWebController;
 use App\Http\WEB\DashboardWebController;
 use App\Http\WEB\HandleInertiaRequests;
+use App\Http\WEB\MasterMenuWebController;
+use App\Http\WEB\UserWebController;
 use App\Http\WEB\WebAuthMiddleware;
 use Illuminate\Support\Facades\Route;
 
@@ -26,5 +28,15 @@ Route::middleware([HandleInertiaRequests::class])->group(function () {
         Route::put('/credits/{id}/kwitansi/{kwitansiId}', [CreditDetailUpdateWebController::class, 'updateKwitansi'])->name('web.credits.kwitansi.update');
         Route::post('/credits/{id}/activate', [CreditWebController::class, 'activate'])->name('web.credits.activate');
         Route::post('/credits/{id}/deactivate', [CreditWebController::class, 'deactivate'])->name('web.credits.deactivate');
+
+        Route::get('/web/users', [UserWebController::class, 'index'])->name('web.users.index');
+        Route::get('/web/users/{id}', [UserWebController::class, 'show'])->name('web.users.show');
+        Route::put('/web/users/{id}', [UserWebController::class, 'update'])->name('web.users.update');
+        Route::put('/web/users/{id}/access-menus', [UserWebController::class, 'updateAccessMenus'])->name('web.users.access_menus.update');
+
+        Route::get('/web/master-menus', [MasterMenuWebController::class, 'index'])->name('web.menus.index');
+        Route::post('/web/master-menus', [MasterMenuWebController::class, 'store'])->name('web.menus.store');
+        Route::put('/web/master-menus/{id}', [MasterMenuWebController::class, 'update'])->name('web.menus.update');
+        Route::delete('/web/master-menus/{id}', [MasterMenuWebController::class, 'destroy'])->name('web.menus.destroy');
     });
 });

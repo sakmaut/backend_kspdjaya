@@ -23,6 +23,14 @@
         return currentPath.startsWith("/credits");
     }
 
+    function isUsersActive() {
+        return currentPath.startsWith("/web/users");
+    }
+
+    function isMenusActive() {
+        return currentPath.startsWith("/web/master-menus");
+    }
+
     async function toggleFullscreen() {
         isFullscreen = !isFullscreen;
         if (typeof document === "undefined") return;
@@ -122,6 +130,62 @@
                         </svg>
                         {#if isSidebarOpen}
                             <span class="text-sm truncate">Credit / Pinjaman</span>
+                        {/if}
+                    </a>
+
+                    <a
+                        href="/web/users"
+                        title="Users & Access"
+                        class="flex items-center gap-3 rounded-2xl transition-all {isSidebarOpen
+                            ? 'px-3.5 py-2.5 w-full'
+                            : 'h-11 w-11 justify-center'} {isUsersActive()
+                            ? 'bg-white text-emerald-700 font-semibold shadow-lg shadow-emerald-950/20'
+                            : 'text-emerald-100 hover:bg-white/10 hover:text-white'}"
+                    >
+                        <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            class="h-5 w-5 flex-shrink-0"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                        >
+                            <path
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                stroke-width="2"
+                                d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"
+                            />
+                        </svg>
+                        {#if isSidebarOpen}
+                            <span class="text-sm truncate">Users &amp; Access</span>
+                        {/if}
+                    </a>
+
+                    <a
+                        href="/web/master-menus"
+                        title="Master Menu"
+                        class="flex items-center gap-3 rounded-2xl transition-all {isSidebarOpen
+                            ? 'px-3.5 py-2.5 w-full'
+                            : 'h-11 w-11 justify-center'} {isMenusActive()
+                            ? 'bg-white text-emerald-700 font-semibold shadow-lg shadow-emerald-950/20'
+                            : 'text-emerald-100 hover:bg-white/10 hover:text-white'}"
+                    >
+                        <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            class="h-5 w-5 flex-shrink-0"
+                            fill="none"
+                            viewBox="0 0 24 24"
+                            stroke="currentColor"
+                        >
+                            <path
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                stroke-width="2"
+                                d="M4 6h16M4 10h16M4 14h16M4 18h16"
+                            />
+                        </svg>
+                        {#if isSidebarOpen}
+                            <span class="text-sm truncate">Master Menu</span>
                         {/if}
                     </a>
                 </nav>
