@@ -44,6 +44,7 @@ use App\Http\Master\MsRateRanges\C_MsRateRanges;
 use App\Http\PaymentV2\BungaMenurun\C_BungaMenurunV2;
 use App\Http\PaymentV2\Payment\C_PaymentV2;
 use App\Http\PaymentV2\Pelunasan\C_PelunasanV2;
+use App\Http\Report\Listban\C_Listban;
 use App\Http\Report\StrukturCredit\C_StrukturCredit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -251,6 +252,8 @@ Route::middleware(['auth:sanctum', 'time.access'])->group(function () {
     Route::post('sp3',  [ListBanController::class, 'sp3']);
     Route::post('sp4',  [ListBanController::class, 'sp4']);
     Route::post('listBanTest', [ListBanController::class, 'listBanTest']);
+    Route::post('listBanV2', [C_Listban::class, 'index']);
+    Route::post('listBanV2/sync', [C_Listban::class, 'sync']);
 
     Route::resource('order_resources', OrderResourcesController::class);
     Route::post('order_resources_status', [OrderResourcesController::class, 'statusUpdate']);
