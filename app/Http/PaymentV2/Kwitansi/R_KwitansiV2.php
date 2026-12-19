@@ -83,7 +83,7 @@ class R_KwitansiV2
             'users:id,fullname,username,position',
             'attachment:payment_id,file_attach',
         ])
-            ->where('STTS_PAYMENT', 'PENDING')
+            ->whereIn('STTS_PAYMENT', ['PENDING', 'WAITING CANCEL'])
             ->whereDate('CREATED_AT', '>=', $startDate->toDateString())
             ->whereDate('CREATED_AT', '<=', $today->toDateString())
             ->orderByRaw(

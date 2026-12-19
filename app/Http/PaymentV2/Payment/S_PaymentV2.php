@@ -85,11 +85,17 @@ class S_PaymentV2
         $flag = $request->flag === 'yes' ? 'PAID' : 'REJECTED';
         $position = strtolower((string) $request->user()->position);
 
-        $kwitansi = M_Kwitansi::where(['NO_TRANSAKSI' => $noInvoice, 'STTS_PAYMENT' => 'PENDING'])
+        $kwitansi = M_Kwitansi::where('NO_TRANSAKSI', $noInvoice)
+            ->whereIn('STTS_PAYMENT', ['PENDING', 'WAITING CANCEL'])
             ->lockForUpdate()
             ->first();
 
         if (!$kwitansi) {
+            return;
+        }
+
+        if ($kwitansi->STTS_PAYMENT === 'WAITING CANCEL') {
+            $this->approveWaitingCancel($request, $kwitansi);
             return;
         }
 
@@ -188,6 +194,32 @@ class S_PaymentV2
         $this->taskslogging->create($request, $title, $type, $noInvoice, $status, "{$title} {$message} " . ($request->keterangan ?? ''));
 
         if (strtolower((string) $flag) !== 'yes') {
+            $kwitansi->update(['STTS_PAYMENT' => 'PAID']);
+            return;
+        }
+
+        if ($kwitansi->PAYMENT_TYPE === 'pelunasan') {
+            $this->pelunasanService->cancel($kwitansi);
+        } elseif ($kwitansi->PAYMENT_TYPE === 'pokok_sebagian') {
+            $this->bungaMenurunService->cancel($kwitansi);
+        } else {
+            $this->cancelAngsuran($request, $kwitansi);
+        }
+    }
+
+    protected function approveWaitingCancel(Request $request, M_Kwitansi $kwitansi): void
+    {
+        $noInvoice = $kwitansi->NO_TRANSAKSI;
+        $isApproved = strtolower((string) $request->flag) === 'yes';
+        $setTitle = $kwitansi->PAYMENT_TYPE === 'pelunasan' ? 'Pembatalan Pelunasan' : 'Pembatalan Pembayaran';
+        $type = $kwitansi->PAYMENT_TYPE === 'pelunasan' ? 'repayment_cancel' : 'payment_cancel';
+        $title = $isApproved ? "{$setTitle} Disetujui" : "{$setTitle} Ditolak";
+        $status = $isApproved ? 'APPROVE' : 'REJECTED';
+        $message = "A/n {$kwitansi->NAMA} Nominal : " . number_format((float) $kwitansi->JUMLAH_UANG);
+
+        $this->taskslogging->create($request, $title, $type, $noInvoice, $status, "{$title} {$message} " . ($request->keterangan ?? ''));
+
+        if (!$isApproved) {
             $kwitansi->update(['STTS_PAYMENT' => 'PAID']);
             return;
         }
