@@ -39,7 +39,7 @@ class R_StrukturCredit
                 SUM(CASE WHEN c.ACC_KEYS = 'ANGSURAN_BUNGA' THEN c.ORIGINAL_AMOUNT ELSE 0 END) AS bayar_bunga,
                 SUM(CASE WHEN c.ACC_KEYS = 'BAYAR_DENDA' THEN c.ORIGINAL_AMOUNT ELSE 0 END) AS bayar_denda,
                 CASE
-                    WHEN b.ENTRY_DATE IS NOT NULL THEN GREATEST(0, DATEDIFF(DATE(b.ENTRY_DATE), a.PAYMENT_DATE))
+                    WHEN DATE(b.ENTRY_DATE) IS NOT NULL THEN GREATEST(0, DATEDIFF(DATE(b.ENTRY_DATE), a.PAYMENT_DATE))
                     WHEN a.PAID_FLAG <> 'PAID' OR a.PAID_FLAG IS NULL THEN GREATEST(0, DATEDIFF(CURDATE(), a.PAYMENT_DATE))
                     ELSE 0
                 END AS OD
