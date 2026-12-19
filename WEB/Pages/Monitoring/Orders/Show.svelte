@@ -20,6 +20,8 @@
     let historyFilter = $state("all");
     let historyData = $state({
         summary: null,
+        blacklist: null,
+        assessment: null,
         items: [],
         pagination: { current_page: 1, last_page: 1, per_page: 10, total: 0 },
     });
@@ -237,41 +239,68 @@
                     </div>
                 </Card>
 
-                <!-- 3.2 Progress Tracking Order -->
+                <!-- 3.2 Progress Tracking Order (Horizontal Stepper) -->
                 <Card class="p-5 sm:p-6">
-                    <h2 class="text-sm font-bold text-zinc-900 mb-4 pb-2 border-b border-zinc-100">
+                    <h2 class="text-sm font-bold text-zinc-900 mb-5 pb-2 border-b border-zinc-100">
                         Progress Tracking Order
                     </h2>
-                    <div class="space-y-4">
-                        {#each order.timeline || [] as step, idx}
-                            <div class="flex items-start gap-3">
-                                <div class="flex flex-col items-center">
-                                    <div class="h-7 w-7 rounded-full border-2 flex items-center justify-center text-[11px] font-bold {timelineDotClass(step.status)}">
-                                        {idx + 1}
-                                    </div>
+                    <div class="overflow-x-auto pb-2">
+                        <div class="flex items-start justify-between min-w-[760px] gap-2">
+                            {#each order.timeline || [] as step, idx}
+                                <div class="flex-1 flex flex-col items-center text-center relative">
+                                    <!-- Connector Line -->
                                     {#if idx < (order.timeline.length - 1)}
-                                        <div class="w-0.5 h-6 bg-zinc-200 mt-1"></div>
+                                        <div
+                                            class="absolute top-4 left-1/2 w-full h-0.5 {step.status === 'completed'
+                                                ? 'bg-emerald-500'
+                                                : 'bg-zinc-200'}"
+                                        ></div>
                                     {/if}
-                                </div>
-                                <div class="flex-1 pb-2">
-                                    <div class="flex flex-wrap items-center justify-between gap-2">
-                                        <div class="text-xs font-semibold text-zinc-900">{step.stage}</div>
-                                        <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border {statusBadgeClass(step.status === 'completed' ? 'APPROV' : step.status === 'in_progress' ? 'PROSES' : step.status === 'rejected' || step.status === 'cancelled' ? 'REJECT' : '')}">
-                                            {timelineStatusLabel(step.status)}
-                                        </span>
+
+                                    <!-- Status Icon Circle -->
+                                    <div
+                                        class="relative z-10 h-8 w-8 rounded-full border-2 flex items-center justify-center shadow-xs {timelineDotClass(step.status)}"
+                                    >
+                                        {#if step.status === "completed"}
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                                            </svg>
+                                        {:else if step.status === "in_progress"}
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                            </svg>
+                                        {:else if step.status === "rejected" || step.status === "cancelled"}
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                                            </svg>
+                                        {:else}
+                                            <span class="text-[11px] font-bold">{idx + 1}</span>
+                                        {/if}
                                     </div>
-                                    <div class="text-[11px] text-zinc-500 mt-0.5">
-                                        Waktu: {formatDate(step.timestamp)} · Petugas: {step.actor || "-"}
+
+                                    <!-- Label & Info -->
+                                    <div class="mt-2.5 px-1">
+                                        <div class="text-[11px] font-semibold text-zinc-900 leading-tight">{step.stage}</div>
+                                        <div class="mt-1">
+                                            <span class="inline-block text-[9px] font-semibold px-2 py-0.5 rounded-full border {statusBadgeClass(step.status === 'completed' ? 'APPROV' : step.status === 'in_progress' ? 'PROSES' : step.status === 'rejected' || step.status === 'cancelled' ? 'REJECT' : '')}">
+                                                {timelineStatusLabel(step.status)}
+                                            </span>
+                                        </div>
+                                        <div class="text-[10px] text-zinc-500 mt-1 leading-tight">
+                                            {formatDate(step.timestamp)}
+                                        </div>
+                                        {#if step.actor && step.actor !== "-"}
+                                            <div class="text-[10px] text-zinc-400 truncate max-w-[110px] mx-auto" title={step.actor}>
+                                                {step.actor}
+                                            </div>
+                                        {/if}
+                                        {#if step.reason}
+                                            <div class="text-[10px] text-red-600 mt-0.5 leading-tight">{step.reason}</div>
+                                        {/if}
                                     </div>
-                                    {#if step.note}
-                                        <div class="text-[11px] text-zinc-700 mt-1">Catatan: {step.note}</div>
-                                    {/if}
-                                    {#if step.reason}
-                                        <div class="text-[11px] text-red-600 mt-1">Alasan: {step.reason}</div>
-                                    {/if}
                                 </div>
-                            </div>
-                        {/each}
+                            {/each}
+                        </div>
                     </div>
                 </Card>
 
@@ -623,34 +652,162 @@
                         </Button>
                     </Card>
                 {:else}
-                    <!-- 4.2 Summary Cards -->
+                    <!-- Kesimpulan Kelayakan (SLIK Scoring) -->
+                    {#if historyData.assessment}
+                        <Card class="p-5 sm:p-6">
+                            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-zinc-100">
+                                <div>
+                                    <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                                        Kesimpulan Kelayakan Kredit (SLIK Internal)
+                                    </div>
+                                    <h3 class="text-base font-bold text-zinc-900 mt-1">
+                                        {historyData.assessment.summary_reason}
+                                    </h3>
+                                </div>
+                                <div class="flex items-center gap-3 flex-shrink-0">
+                                    <div class="text-right">
+                                        <div class="text-[11px] text-zinc-400">Skor Kelayakan</div>
+                                        <div class="text-lg font-bold text-zinc-900">
+                                            {historyData.assessment.score} / {historyData.assessment.max_score}
+                                        </div>
+                                    </div>
+                                    <span
+                                        class="inline-flex items-center px-4 py-1.5 rounded-full text-xs font-bold border {historyData.assessment.decision === 'LAYAK'
+                                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                            : historyData.assessment.decision === 'DIPERTIMBANGKAN'
+                                              ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                              : 'bg-red-50 text-red-700 border-red-200'}"
+                                    >
+                                        {historyData.assessment.decision}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div class="mt-4 overflow-x-auto">
+                                <table class="w-full text-left border-collapse text-xs">
+                                    <thead>
+                                        <tr class="border-b border-zinc-100 text-[11px] font-semibold uppercase text-zinc-500">
+                                            <th class="py-2 pr-4">Parameter Evaluasi</th>
+                                            <th class="py-2 pr-4">Kondisi Aktual</th>
+                                            <th class="py-2 pr-4">Standar</th>
+                                            <th class="py-2 pr-4">Status</th>
+                                            <th class="py-2 pr-4 text-right">Bobot Skor</th>
+                                            <th class="py-2">Keterangan</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-zinc-100">
+                                        {#each historyData.assessment.parameters || [] as p}
+                                            <tr>
+                                                <td class="py-2.5 pr-4 font-semibold text-zinc-800">{p.name}</td>
+                                                <td class="py-2.5 pr-4 font-medium text-zinc-900">{p.actual}</td>
+                                                <td class="py-2.5 pr-4 text-zinc-500">{p.standard}</td>
+                                                <td class="py-2.5 pr-4">
+                                                    <span
+                                                        class="inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-semibold border {p.status === 'PASS'
+                                                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                                            : p.status === 'WARN'
+                                                              ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                                              : 'bg-red-50 text-red-700 border-red-200'}"
+                                                    >
+                                                        {p.status}
+                                                    </span>
+                                                </td>
+                                                <td class="py-2.5 pr-4 text-right font-semibold text-zinc-800">{p.score} / {p.max_score}</td>
+                                                <td class="py-2.5 text-zinc-600">{p.note}</td>
+                                            </tr>
+                                        {/each}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </Card>
+                    {/if}
+
+                    <!-- Pengecekan Master Blacklist -->
+                    {#if historyData.blacklist}
+                        <Card class="p-5 sm:p-6">
+                            <div class="flex items-center justify-between gap-3">
+                                <div>
+                                    <h3 class="text-sm font-bold text-zinc-900">Cek Master Blacklist (KTP / KK / Kontrak)</h3>
+                                    <p class="text-xs text-zinc-500 mt-0.5">
+                                        Pemeriksaan otomatis ke tabel <span class="font-mono">cr_blacklist</span> dan <span class="font-mono">cr_blacklist_case</span>.
+                                    </p>
+                                </div>
+                                {#if historyData.blacklist.is_blacklisted}
+                                    <span class="inline-flex px-3 py-1 rounded-full text-xs font-bold bg-red-50 text-red-700 border border-red-200">
+                                        TERDETEKSI BLACKLIST ({historyData.blacklist.total_matches})
+                                    </span>
+                                {:else}
+                                    <span class="inline-flex px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                        BERSIH DARI BLACKLIST
+                                    </span>
+                                {/if}
+                            </div>
+
+                            {#if historyData.blacklist.is_blacklisted}
+                                <div class="mt-4 overflow-x-auto">
+                                    <table class="w-full text-left border-collapse text-xs">
+                                        <thead>
+                                            <tr class="border-b border-red-100 text-[11px] font-semibold uppercase text-red-700">
+                                                <th class="py-2 pr-4">Sumber</th>
+                                                <th class="py-2 pr-4">No. Kontrak</th>
+                                                <th class="py-2 pr-4">Nama / Kategori</th>
+                                                <th class="py-2 pr-4">Status</th>
+                                                <th class="py-2 pr-4">Tanggal</th>
+                                                <th class="py-2">Catatan</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="divide-y divide-red-100">
+                                            {#each historyData.blacklist.matches || [] as m}
+                                                <tr>
+                                                    <td class="py-2 pr-4 font-medium text-zinc-800">{m.source}</td>
+                                                    <td class="py-2 pr-4 font-mono text-zinc-700">{m.loan_number}</td>
+                                                    <td class="py-2 pr-4 text-zinc-800">{m.name}</td>
+                                                    <td class="py-2 pr-4 font-semibold text-red-700">{m.status}</td>
+                                                    <td class="py-2 pr-4 text-zinc-600">{formatDate(m.date_added, false)}</td>
+                                                    <td class="py-2 text-zinc-700">{m.note}</td>
+                                                </tr>
+                                            {/each}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            {/if}
+                        </Card>
+                    {/if}
+
+                    <!-- 4.2 Summary SLIK Cards -->
                     <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 text-xs">
                         <Card class="p-4">
-                            <div class="text-zinc-400">Total Pengajuan</div>
-                            <div class="text-lg font-bold text-zinc-900 mt-1">{historyData.summary?.total_submissions ?? 0}</div>
+                            <div class="text-zinc-400">Kolektibilitas Terburuk</div>
+                            <div class="text-sm font-bold mt-1 {(historyData.summary?.worst_kol ?? 1) >= 3 ? 'text-red-600' : (historyData.summary?.worst_kol ?? 1) === 2 ? 'text-amber-600' : 'text-emerald-700'}">
+                                {historyData.summary?.worst_kol_label ?? "Kol 1 - Lancar"}
+                            </div>
                         </Card>
                         <Card class="p-4">
-                            <div class="text-zinc-400">Pinjaman Dicairkan</div>
-                            <div class="text-lg font-bold text-zinc-900 mt-1">{historyData.summary?.total_disbursed ?? 0}</div>
+                            <div class="text-zinc-400">Max Hari Tunggakan (DPD)</div>
+                            <div class="text-lg font-bold text-zinc-900 mt-1">{historyData.summary?.max_dpd ?? 0} Hari</div>
                         </Card>
                         <Card class="p-4">
-                            <div class="text-zinc-400">Pinjaman Aktif</div>
-                            <div class="text-lg font-bold text-emerald-700 mt-1">{historyData.summary?.total_active ?? 0}</div>
+                            <div class="text-zinc-400">Total Pengajuan / Cair</div>
+                            <div class="text-lg font-bold text-zinc-900 mt-1">
+                                {historyData.summary?.total_submissions ?? 0} / {historyData.summary?.total_disbursed ?? 0}
+                            </div>
                         </Card>
                         <Card class="p-4">
-                            <div class="text-zinc-400">Pinjaman Lunas</div>
-                            <div class="text-lg font-bold text-zinc-900 mt-1">{historyData.summary?.total_paid ?? 0}</div>
+                            <div class="text-zinc-400">Fasilitas Aktif / Lunas</div>
+                            <div class="text-lg font-bold text-emerald-700 mt-1">
+                                {historyData.summary?.total_active ?? 0} / {historyData.summary?.total_paid ?? 0}
+                            </div>
                         </Card>
                         <Card class="p-4">
                             <div class="text-zinc-400">Pengajuan Ditolak</div>
                             <div class="text-lg font-bold text-red-600 mt-1">{historyData.summary?.total_rejected ?? 0}</div>
                         </Card>
                         <Card class="p-4">
-                            <div class="text-zinc-400">Total Pencairan</div>
+                            <div class="text-zinc-400">Total Plafon Awal</div>
                             <div class="text-sm font-bold text-zinc-900 mt-1">{formatRupiah(historyData.summary?.total_disbursed_amount)}</div>
                         </Card>
                         <Card class="p-4">
-                            <div class="text-zinc-400">Total Outstanding</div>
+                            <div class="text-zinc-400">Total Baki Debet (OS)</div>
                             <div class="text-sm font-bold text-zinc-900 mt-1">{formatRupiah(historyData.summary?.total_outstanding)}</div>
                         </Card>
                         <Card class="p-4">
@@ -658,7 +815,7 @@
                             <div class="text-sm font-bold text-red-600 mt-1">{formatRupiah(historyData.summary?.total_arrears)}</div>
                         </Card>
                         <Card class="p-4">
-                            <div class="text-zinc-400">Pinjaman Terakhir</div>
+                            <div class="text-zinc-400">Akad Terakhir</div>
                             <div class="text-sm font-bold text-zinc-900 mt-1">{formatDate(historyData.summary?.last_loan_date, false)}</div>
                         </Card>
                     </div>
@@ -666,7 +823,7 @@
                     <!-- Filter Riwayat -->
                     <div class="flex flex-wrap items-center gap-2">
                         {#each [
-                            { key: "all", label: "Semua Riwayat" },
+                            { key: "all", label: "Semua Fasilitas" },
                             { key: "active", label: "Aktif" },
                             { key: "paid", label: "Lunas" },
                             { key: "overdue", label: "Menunggak" },
@@ -683,7 +840,7 @@
                         {/each}
                     </div>
 
-                    <!-- 4.3 Tabel Riwayat Pinjaman -->
+                    <!-- 4.3 Tabel Fasilitas Kredit (SLIK Style) -->
                     <Card class="overflow-hidden">
                         <div class="overflow-x-auto">
                             <table class="w-full text-left border-collapse text-xs">
@@ -691,16 +848,17 @@
                                     <tr class="border-b border-zinc-100 bg-zinc-50/70 text-[11px] font-semibold uppercase text-zinc-500">
                                         <th class="px-4 py-3">No. Order</th>
                                         <th class="px-4 py-3">No. Kontrak</th>
-                                        <th class="px-4 py-3">Tgl Pengajuan</th>
-                                        <th class="px-4 py-3">Tgl Pencairan</th>
-                                        <th class="px-4 py-3">Produk</th>
-                                        <th class="px-4 py-3 text-right">Nominal</th>
+                                        <th class="px-4 py-3">Tgl Akad</th>
+                                        <th class="px-4 py-3">Jt Tempo</th>
+                                        <th class="px-4 py-3">Jenis Kredit</th>
+                                        <th class="px-4 py-3 text-right">Plafon</th>
                                         <th class="px-4 py-3">Tenor</th>
                                         <th class="px-4 py-3 text-right">Angsuran</th>
-                                        <th class="px-4 py-3 text-right">Outstanding</th>
+                                        <th class="px-4 py-3 text-right">Baki Debet (OS)</th>
                                         <th class="px-4 py-3 text-right">Tunggakan</th>
-                                        <th class="px-4 py-3">Kolektibilitas</th>
-                                        <th class="px-4 py-3">Status</th>
+                                        <th class="px-4 py-3 text-center">DPD</th>
+                                        <th class="px-4 py-3">Kualitas (SLIK)</th>
+                                        <th class="px-4 py-3">Kondisi</th>
                                         <th class="px-4 py-3">Cabang</th>
                                         <th class="px-4 py-3 text-center">Aksi</th>
                                     </tr>
@@ -708,12 +866,12 @@
                                 <tbody class="divide-y divide-zinc-100">
                                     {#if historyLoading}
                                         <tr>
-                                            <td colspan="14" class="px-4 py-8 text-center text-zinc-400">Memuat data...</td>
+                                            <td colspan="15" class="px-4 py-8 text-center text-zinc-400">Memuat data SLIK internal...</td>
                                         </tr>
                                     {:else if (historyData.items?.length || 0) === 0}
                                         <tr>
-                                            <td colspan="14" class="px-4 py-8 text-center text-zinc-400">
-                                                Tidak ada riwayat pinjaman untuk filter ini.
+                                            <td colspan="15" class="px-4 py-8 text-center text-zinc-400">
+                                                Tidak ada fasilitas kredit untuk filter ini.
                                             </td>
                                         </tr>
                                     {:else}
@@ -726,16 +884,17 @@
                                                     {/if}
                                                 </td>
                                                 <td class="px-4 py-3 font-mono text-zinc-700 whitespace-nowrap">{row.loan_number}</td>
-                                                <td class="px-4 py-3 text-zinc-600 whitespace-nowrap">{formatDate(row.submission_date, false)}</td>
-                                                <td class="px-4 py-3 text-zinc-600 whitespace-nowrap">{formatDate(row.disbursement_date, false)}</td>
+                                                <td class="px-4 py-3 text-zinc-600 whitespace-nowrap">{formatDate(row.disbursement_date || row.submission_date, false)}</td>
+                                                <td class="px-4 py-3 text-zinc-600 whitespace-nowrap">{formatDate(row.maturity_date, false)}</td>
                                                 <td class="px-4 py-3 text-zinc-700">{row.product_type}</td>
                                                 <td class="px-4 py-3 text-right font-medium text-zinc-900 whitespace-nowrap">{formatRupiah(row.loan_amount)}</td>
                                                 <td class="px-4 py-3 text-zinc-700">{row.tenor}</td>
                                                 <td class="px-4 py-3 text-right text-zinc-700 whitespace-nowrap">{formatRupiah(row.installment)}</td>
                                                 <td class="px-4 py-3 text-right font-medium text-zinc-900 whitespace-nowrap">{formatRupiah(row.outstanding)}</td>
                                                 <td class="px-4 py-3 text-right font-medium text-red-600 whitespace-nowrap">{formatRupiah(row.arrears)}</td>
+                                                <td class="px-4 py-3 text-center font-mono text-zinc-700 whitespace-nowrap">{row.dpd_days ?? 0} hr</td>
                                                 <td class="px-4 py-3 whitespace-nowrap">
-                                                    <span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold border {statusBadgeClass(row.collectibility_status)}">
+                                                    <span class="inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-semibold border {row.kol_code >= 3 ? 'bg-red-50 text-red-700 border-red-200' : row.kol_code === 2 ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}">
                                                         {row.collectibility_status}
                                                     </span>
                                                 </td>
@@ -746,9 +905,13 @@
                                                 </td>
                                                 <td class="px-4 py-3 text-zinc-600">{row.branch_name}</td>
                                                 <td class="px-4 py-3 text-center whitespace-nowrap">
-                                                    {#if row.order_id && !row.is_current_order}
-                                                        <Button variant="outline" size="sm" onclick={() => router.get(`/monitoring/orders/${row.order_id}`)}>
+                                                    {#if row.credit_id}
+                                                        <Button variant="outline" size="sm" onclick={() => router.get(`/credits/${row.credit_id}`)}>
                                                             Detail
+                                                        </Button>
+                                                    {:else if row.order_id && !row.is_current_order}
+                                                        <Button variant="outline" size="sm" onclick={() => router.get(`/monitoring/orders/${row.order_id}`)}>
+                                                            Detail Order
                                                         </Button>
                                                     {:else}
                                                         <span class="text-zinc-400">-</span>
@@ -761,7 +924,7 @@
                             </table>
                         </div>
                         <div class="flex items-center justify-between px-4 py-3 border-t border-zinc-100 text-xs text-zinc-500">
-                            <div>Total: {historyData.pagination?.total ?? 0} riwayat</div>
+                            <div>Total: {historyData.pagination?.total ?? 0} fasilitas</div>
                             <div class="flex items-center gap-2">
                                 <Button
                                     variant="outline"

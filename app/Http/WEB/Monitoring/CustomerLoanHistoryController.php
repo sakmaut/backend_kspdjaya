@@ -20,10 +20,10 @@ class CustomerLoanHistoryController extends Controller
         $app = M_CrApplication::query()
             ->select(['ID', 'ORDER_NUMBER', 'BRANCH', 'CR_SURVEY_ID', 'CUST_CODE'])
             ->with([
-                'cr_personal:ID,APPLICATION_ID,ID_NUMBER',
-                'cr_survey:id,ktp',
+                'cr_personal:ID,APPLICATION_ID,ID_NUMBER,KK',
+                'cr_survey:id,ktp,kk',
                 'credit:ID,ORDER_NUMBER,CUST_CODE',
-                'credit.customer:ID,CUST_CODE,ID_NUMBER',
+                'credit.customer:ID,CUST_CODE,ID_NUMBER,KK_NUMBER',
             ])
             ->where('ID', $order)
             ->orWhere('ORDER_NUMBER', $order)
@@ -38,10 +38,15 @@ class CustomerLoanHistoryController extends Controller
             'per_page' => ['nullable', 'integer', 'min:5', 'max:50'],
         ]);
 
-        // Extract NIK strictly on the server from the authorized order
+        // Extract NIK & KK strictly on the server from the authorized order
         $nik = $app->cr_personal?->ID_NUMBER
             ?? $app->cr_survey?->ktp
             ?? $app->credit?->customer?->ID_NUMBER
+            ?? null;
+
+        $kk = $app->cr_personal?->KK
+            ?? $app->cr_survey?->kk
+            ?? $app->credit?->customer?->KK_NUMBER
             ?? null;
 
         $result = $this->service->getHistoryByNik(
@@ -51,7 +56,8 @@ class CustomerLoanHistoryController extends Controller
             $this->policy->allowedBranchIds($request),
             (string) ($validated['status'] ?? 'all'),
             (int) ($validated['page'] ?? 1),
-            (int) ($validated['per_page'] ?? 10)
+            (int) ($validated['per_page'] ?? 10),
+            $kk
         );
 
         return response()->json($result);
