@@ -13,7 +13,7 @@ class AuthWebController extends Controller
     public function showLogin(Request $request): Response|RedirectResponse
     {
         if ($request->session()->has('web_auth_user')) {
-            return redirect()->route('web.credits.index');
+            return redirect()->route('web.dashboard');
         }
 
         return Inertia::render('Auth/Login');
@@ -41,7 +41,7 @@ class AuthWebController extends Controller
         $request->session()->regenerate();
         $request->session()->put('web_auth_user', $credentials['username']);
 
-        return redirect()->intended(route('web.credits.index'));
+        return redirect()->intended(route('web.dashboard'));
     }
 
     public function logout(Request $request): RedirectResponse

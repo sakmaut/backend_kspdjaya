@@ -16,7 +16,7 @@ Route::middleware([HandleInertiaRequests::class])->group(function () {
     Route::middleware([WebAuthMiddleware::class])->group(function () {
         Route::get('/', [DashboardWebController::class, 'index'])->name('web.dashboard');
         Route::get('/dashboard', [DashboardWebController::class, 'index'])->name('web.dashboard.alias');
-        Route::get('/credits', [CreditWebController::class, 'index'])->name('web.credits.list');
+        Route::get('/credits', [CreditWebController::class, 'index'])->name('web.credits.index');
         Route::get('/credits/{id}', [CreditWebController::class, 'show'])->name('web.credits.show');
         Route::put('/credits/{id}', [CreditDetailUpdateWebController::class, 'updateCredit'])->name('web.credits.update');
         Route::put('/credits/{id}/customer', [CreditDetailUpdateWebController::class, 'updateCustomer'])->name('web.credits.customer.update');
