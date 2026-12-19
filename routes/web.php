@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\WEB\AuthWebController;
+use App\Http\WEB\CreditDetailUpdateWebController;
 use App\Http\WEB\CreditWebController;
 use App\Http\WEB\HandleInertiaRequests;
 use App\Http\WEB\WebAuthMiddleware;
@@ -15,6 +16,10 @@ Route::middleware([HandleInertiaRequests::class])->group(function () {
         Route::get('/', [CreditWebController::class, 'index'])->name('web.credits.index');
         Route::get('/credits', [CreditWebController::class, 'index'])->name('web.credits.list');
         Route::get('/credits/{id}', [CreditWebController::class, 'show'])->name('web.credits.show');
+        Route::put('/credits/{id}', [CreditDetailUpdateWebController::class, 'updateCredit'])->name('web.credits.update');
+        Route::put('/credits/{id}/schedules/{scheduleId}', [CreditDetailUpdateWebController::class, 'updateSchedule'])->name('web.credits.schedules.update');
+        Route::put('/credits/{id}/arrears/{arrearId}', [CreditDetailUpdateWebController::class, 'updateArrear'])->name('web.credits.arrears.update');
+        Route::put('/credits/{id}/kwitansi/{kwitansiId}', [CreditDetailUpdateWebController::class, 'updateKwitansi'])->name('web.credits.kwitansi.update');
         Route::post('/credits/{id}/activate', [CreditWebController::class, 'activate'])->name('web.credits.activate');
         Route::post('/credits/{id}/deactivate', [CreditWebController::class, 'deactivate'])->name('web.credits.deactivate');
     });

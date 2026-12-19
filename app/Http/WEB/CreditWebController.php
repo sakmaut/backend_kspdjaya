@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\M_Arrears;
 use App\Models\M_Credit;
 use App\Models\M_Kwitansi;
+use App\Models\M_Payment;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -89,6 +90,12 @@ class CreditWebController extends Controller
             ->orderByDesc('CREATED_AT')
             ->get();
 
+        $payments = M_Payment::with('details')
+            ->where('LOAN_NUM', $credit->LOAN_NUMBER)
+            ->orderByDesc('ENTRY_DATE')
+            ->orderByDesc('START_DATE')
+            ->get();
+
         return Inertia::render('Credits/Show', [
             'credit' => $credit->getAttributes(),
             'customer' => $credit->customer?->toArray(),
@@ -96,6 +103,7 @@ class CreditWebController extends Controller
             'schedules' => $credit->schedules->toArray(),
             'arrears' => $arrears->toArray(),
             'kwitansi' => $kwitansi->toArray(),
+            'payments' => $payments->toArray(),
         ]);
     }
 

@@ -12,12 +12,29 @@
         schedules = [],
         arrears = [],
         kwitansi = [],
+        payments = [],
         authUser = "",
         flash = { success: null, error: null },
     } = $props();
 
+    const LOCKED_FIELDS = new Set(["ID", "LOAN_NUMBER"]);
+    const HIDDEN_FIELDS = new Set(["id", "row_id"]);
+
+    function isVisibleField(key) {
+        return !HIDDEN_FIELDS.has(String(key).toLowerCase());
+    }
+
     let activeTab = $state("fields");
     let showModal = $state(false);
+
+    // Tab 1: inline edit state for Credit fields
+    let isEditingCredit = $state(false);
+    let creditDraft = $state({});
+    let savingCredit = $state(false);
+
+    // Tab 2/3/4: modal edit state for Schedule / Arrears / Kwitansi row
+    let editRowModal = $state(null); // { type: 'schedules'|'arrears'|'kwitansi', title: string, rowId: string, draft: Record<string, any> }
+    let savingRow = $state(false);
 
     const deactivateForm = useForm({
         status_rec: "CL",
@@ -41,6 +58,66 @@
         },
     ];
 
+    function startEditCredit() {
+        const copy = {};
+        for (const [k, v] of Object.entries(credit ?? {})) {
+            copy[k] = v ?? "";
+        }
+        creditDraft = copy;
+        isEditingCredit = true;
+    }
+
+    function saveCreditFields(e) {
+        e.preventDefault();
+        savingCredit = true;
+        router.put(
+            `/credits/${credit.ID}`,
+            { fields: creditDraft },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    isEditingCredit = false;
+                },
+                onFinish: () => {
+                    savingCredit = false;
+                },
+            },
+        );
+    }
+
+    function openEditRow(type, title, row) {
+        const draft = {};
+        for (const [k, v] of Object.entries(row ?? {})) {
+            draft[k] = v ?? "";
+        }
+        editRowModal = {
+            type,
+            title,
+            rowId: row.ID,
+            draft,
+        };
+    }
+
+    function saveRowEdit(e) {
+        e.preventDefault();
+        if (!editRowModal) return;
+        savingRow = true;
+        const { type, rowId, draft } = editRowModal;
+        router.put(
+            `/credits/${credit.ID}/${type}/${rowId}`,
+            { fields: draft },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    editRowModal = null;
+                },
+                onFinish: () => {
+                    savingRow = false;
+                },
+            },
+        );
+    }
+
     function submitDeactivate(e) {
         e.preventDefault();
         deactivateForm.post(`/credits/${credit.ID}/deactivate`, {
@@ -50,6 +127,7 @@
             },
         });
     }
+
     function submitActivate() {
         if (confirm("Apakah Anda yakin ingin mengaktifkan kembali kontrak kredit ini?")) {
             router.post(`/credits/${credit.ID}/activate`, {}, {
@@ -58,17 +136,67 @@
         }
     }
 
-    function formatIDR(value) {
+    function formatNumber(value) {
+        if (value === null || value === undefined || value === "") return "-";
+        const num = Number(value);
+        if (Number.isNaN(num)) return value;
         return new Intl.NumberFormat("id-ID", {
-            style: "currency",
-            currency: "IDR",
-            maximumFractionDigits: 0,
-        }).format(Number(value || 0));
+            maximumFractionDigits: 2,
+        }).format(num);
     }
 
-    function formatDate(value) {
-        if (!value) return "-";
-        return String(value).slice(0, 10);
+    const AMOUNT_FIELDS = new Set([
+        "PCPL_ORI",
+        "INTRST_ORI",
+        "PAID_PRINCIPAL",
+        "PAID_INTEREST",
+        "PAID_PENALTY",
+        "DUE_PRINCIPAL",
+        "DUE_INTEREST",
+        "DUE_PENALTY",
+        "DISCOUNT_PRINCIPAL",
+        "DISCOUNT_INTEREST",
+        "DISCOUNT_PENALTY",
+        "PINALTY_PELUNASAN",
+        "DISKON_PINALTY_PELUNASAN",
+        "INSTALLMENT",
+        "TOTAL_ADMIN",
+        "PRINCIPAL",
+        "INTEREST",
+        "PRINCIPAL_REMAINS",
+        "PAYMENT_VALUE_PRINCIPAL",
+        "PAYMENT_VALUE_INTEREST",
+        "INSUFFICIENT_PAYMENT",
+        "PAYMENT_VALUE",
+        "PAST_DUE_PCPL",
+        "PAST_DUE_INTRST",
+        "PAST_DUE_PENALTY",
+        "PAID_PCPL",
+        "PAID_INT",
+        "WOFF_PCPL",
+        "WOFF_INT",
+        "WOFF_PENALTY",
+        "PEMBULATAN",
+        "DISKON",
+        "KEMBALIAN",
+        "JUMLAH_UANG",
+        "TOTAL_BAYAR",
+        "BAYAR_POKOK",
+        "DISKON_POKOK",
+        "BAYAR_BUNGA",
+        "DISKON_BUNGA",
+        "BAYAR_DENDA",
+        "DISKON_DENDA",
+        "ORIGINAL_AMOUNT",
+        "OS_AMOUNT",
+    ]);
+
+    function formatCell(val, col = "") {
+        if (val === null || val === undefined || val === "") return "-";
+        if (col && AMOUNT_FIELDS.has(col.toUpperCase())) {
+            return formatNumber(val);
+        }
+        return val;
     }
 
     function statusVariant(st, rec) {
@@ -78,7 +206,53 @@
         return "default";
     }
 
-    const creditEntries = $derived(Object.entries(credit ?? {}));
+    const creditEntries = $derived(
+        Object.entries(credit ?? {}).filter(([key]) => isVisibleField(key)),
+    );
+    const SCHEDULE_PRIORITY_ORDER = [
+        "INSTALLMENT_COUNT",
+        "PAYMENT_DATE",
+        "PAID_FLAG",
+        "PRINCIPAL",
+        "INTEREST",
+        "INSTALLMENT",
+        "PAYMENT_VALUE_PRINCIPAL",
+        "PAYMENT_VALUE_INTEREST",
+        "PAYMENT_VALUE",
+        "INSUFFICIENT_PAYMENT",
+        "PRINCIPAL_REMAINS",
+        "DISCOUNT_PRINCIPAL",
+        "DISCOUNT_INTEREST",
+        "LOAN_NUMBER",
+    ];
+
+    const scheduleColumns = $derived.by(() => {
+        if (schedules.length === 0) return [];
+        const keys = Object.keys(schedules[0]).filter(isVisibleField);
+        const rank = new Map(SCHEDULE_PRIORITY_ORDER.map((k, i) => [k, i]));
+        return [...keys].sort((a, b) => {
+            const ra = rank.has(a) ? rank.get(a) : 999;
+            const rb = rank.has(b) ? rank.get(b) : 999;
+            return ra - rb;
+        });
+    });
+    const arrearsColumns = $derived(
+        arrears.length > 0
+            ? Object.keys(arrears[0]).filter(isVisibleField)
+            : [],
+    );
+    const kwitansiColumns = $derived(
+        kwitansi.length > 0
+            ? Object.keys(kwitansi[0]).filter(isVisibleField)
+            : [],
+    );
+    const paymentColumns = $derived(
+        payments.length > 0
+            ? Object.keys(payments[0]).filter(
+                  (key) => isVisibleField(key) && key !== "details",
+              )
+            : [],
+    );
 </script>
 
 <SidebarLayout {authUser}>
@@ -140,6 +314,14 @@
             </div>
         {/if}
 
+        {#if flash?.error}
+            <div
+                class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800"
+            >
+                {flash.error}
+            </div>
+        {/if}
+
         <!-- Summary Cards -->
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-4">
             <Card class="p-4">
@@ -168,10 +350,10 @@
                 <p
                     class="mt-1 text-sm font-semibold text-zinc-950 tabular-nums"
                 >
-                    {formatIDR(credit.PCPL_ORI)}
+                    {formatNumber(credit.PCPL_ORI)}
                 </p>
                 <p class="text-xs text-zinc-500 tabular-nums">
-                    {formatIDR(credit.INSTALLMENT)} / periode
+                    {formatNumber(credit.INSTALLMENT)} / periode
                 </p>
             </Card>
             <Card class="p-4">
@@ -181,10 +363,10 @@
                 <p
                     class="mt-1 text-sm font-semibold text-emerald-700 tabular-nums"
                 >
-                    {formatIDR(credit.PAID_PRINCIPAL)}
+                    {formatNumber(credit.PAID_PRINCIPAL)}
                 </p>
                 <p class="text-xs text-zinc-500 tabular-nums">
-                    Bunga: {formatIDR(credit.PAID_INTEREST)}
+                    Bunga: {formatNumber(credit.PAID_INTEREST)}
                 </p>
             </Card>
         </div>
@@ -233,66 +415,122 @@
             >
                 Kwitansi History ({kwitansi.length})
             </button>
+            <button
+                type="button"
+                onclick={() => (activeTab = "payments")}
+                class="rounded-md px-3 py-1.5 text-xs font-medium transition-colors {activeTab ===
+                'payments'
+                    ? 'bg-white text-zinc-950 shadow-2xs'
+                    : 'text-zinc-600 hover:text-zinc-950'}"
+            >
+                Payment &amp; Detail ({payments.length})
+            </button>
         </div>
 
-        <!-- Tab 1: All Credit Fields -->
+        <!-- Tab 1: All Credit Fields (Editable except ID & LOAN_NUMBER) -->
         {#if activeTab === "fields"}
             <Card class="p-5">
-                <div
-                    class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
-                >
-                    {#each creditEntries as [key, val]}
-                        <div
-                            class="rounded-lg border border-zinc-100 bg-zinc-50/70 px-3 py-2"
-                        >
-                            <div
-                                class="text-[11px] font-medium uppercase tracking-wide text-zinc-500"
+                <div class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 pb-3">
+                    <div>
+                        <h2 class="text-sm font-semibold text-zinc-950">
+                            Semua Field Credit
+                        </h2>
+                        <p class="text-xs text-zinc-500">
+                            Semua field dapat diedit kecuali <span class="font-medium text-zinc-700">ID</span> dan <span class="font-medium text-zinc-700">LOAN_NUMBER</span>.
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        {#if !isEditingCredit}
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onclick={startEditCredit}
                             >
-                                {key}
-                            </div>
-                            <div
-                                class="mt-0.5 break-all text-sm font-medium text-zinc-900 tabular-nums"
+                                Edit Field Credit
+                            </Button>
+                        {:else}
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onclick={() => (isEditingCredit = false)}
+                                disabled={savingCredit}
                             >
-                                {val === null || val === "" ? "-" : val}
-                            </div>
-                        </div>
-                    {/each}
+                                Batal
+                            </Button>
+                            <Button
+                                variant="default"
+                                size="sm"
+                                onclick={saveCreditFields}
+                                disabled={savingCredit}
+                            >
+                                {savingCredit ? "Menyimpan..." : "Simpan Perubahan"}
+                            </Button>
+                        {/if}
+                    </div>
                 </div>
+
+                {#if !isEditingCredit}
+                    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        {#each creditEntries as [key, val]}
+                            <div class="rounded-lg border border-zinc-100 bg-zinc-50/70 px-3 py-2">
+                                <div class="text-[11px] font-medium uppercase tracking-wide text-zinc-500">
+                                    {key}
+                                </div>
+                                <div class="mt-0.5 break-all text-sm font-medium text-zinc-900 tabular-nums">
+                                    {formatCell(val, key)}
+                                </div>
+                            </div>
+                        {/each}
+                    </div>
+                {:else}
+                    <form onsubmit={saveCreditFields} class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        {#each creditEntries as [key]}
+                            {@const locked = LOCKED_FIELDS.has(key)}
+                            <div class="rounded-lg border border-zinc-200 bg-white px-3 py-2">
+                                <label
+                                    for={`credit-${key}`}
+                                    class="flex items-center justify-between text-[11px] font-medium uppercase tracking-wide text-zinc-500"
+                                >
+                                    <span>{key}</span>
+                                    {#if locked}
+                                        <span class="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-500">LOCKED</span>
+                                    {/if}
+                                </label>
+                                <input
+                                    id={`credit-${key}`}
+                                    type="text"
+                                    bind:value={creditDraft[key]}
+                                    disabled={locked}
+                                    class="mt-1 h-8 w-full rounded-md border border-zinc-200 px-2.5 text-sm text-zinc-900 tabular-nums focus:border-zinc-900 focus:outline-none disabled:bg-zinc-100 disabled:text-zinc-500"
+                                />
+                            </div>
+                        {/each}
+                    </form>
+                {/if}
             </Card>
         {/if}
 
-        <!-- Tab 2: Credit Schedule -->
+        <!-- Tab 2: Credit Schedule (All Fields + Edit) -->
         {#if activeTab === "schedules"}
             <Card>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm">
-                        <thead
-                            class="border-b border-zinc-200 bg-zinc-50/80 text-xs font-medium text-zinc-500"
-                        >
+                    <table class="w-full text-left text-xs">
+                        <thead class="border-b border-zinc-200 bg-zinc-50/80 font-medium text-zinc-500">
                             <tr>
-                                <th class="px-4 py-3">Ke</th>
-                                <th class="px-4 py-3">Tgl Jatuh Tempo</th>
-                                <th class="px-4 py-3 text-right">Pokok</th>
-                                <th class="px-4 py-3 text-right">Bunga</th>
-                                <th class="px-4 py-3 text-right">
-                                    Total Angsuran
-                                </th>
-                                <th class="px-4 py-3 text-right">Sisa Pokok</th>
-                                <th class="px-4 py-3 text-right">
-                                    Bayar Pokok
-                                </th>
-                                <th class="px-4 py-3 text-right">
-                                    Bayar Bunga
-                                </th>
-                                <th class="px-4 py-3">Status</th>
+                                {#each scheduleColumns as col}
+                                    <th class="whitespace-nowrap px-3 py-3">{col}</th>
+                                {/each}
+                                {#if scheduleColumns.length > 0}
+                                    <th class="sticky right-0 bg-zinc-50 px-3 py-3 text-right">Aksi</th>
+                                {/if}
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-zinc-200">
                             {#if schedules.length === 0}
                                 <tr>
                                     <td
-                                        colspan="9"
-                                        class="px-4 py-10 text-center text-zinc-500"
+                                        colspan={Math.max(scheduleColumns.length + 1, 1)}
+                                        class="px-4 py-10 text-center text-sm text-zinc-500"
                                     >
                                         Belum ada schedule.
                                     </td>
@@ -300,57 +538,31 @@
                             {:else}
                                 {#each schedules as row (row.ID)}
                                     <tr class="hover:bg-zinc-50/70">
-                                        <td
-                                            class="px-4 py-2.5 font-medium tabular-nums"
-                                        >
-                                            {row.INSTALLMENT_COUNT}
-                                        </td>
-                                        <td class="px-4 py-2.5 tabular-nums">
-                                            {formatDate(row.PAYMENT_DATE)}
-                                        </td>
-                                        <td
-                                            class="px-4 py-2.5 text-right tabular-nums"
-                                        >
-                                            {formatIDR(row.PRINCIPAL)}
-                                        </td>
-                                        <td
-                                            class="px-4 py-2.5 text-right tabular-nums"
-                                        >
-                                            {formatIDR(row.INTEREST)}
-                                        </td>
-                                        <td
-                                            class="px-4 py-2.5 text-right font-medium tabular-nums"
-                                        >
-                                            {formatIDR(row.INSTALLMENT)}
-                                        </td>
-                                        <td
-                                            class="px-4 py-2.5 text-right tabular-nums"
-                                        >
-                                            {formatIDR(row.PRINCIPAL_REMAINS)}
-                                        </td>
-                                        <td
-                                            class="px-4 py-2.5 text-right tabular-nums text-emerald-700"
-                                        >
-                                            {formatIDR(
-                                                row.PAYMENT_VALUE_PRINCIPAL,
-                                            )}
-                                        </td>
-                                        <td
-                                            class="px-4 py-2.5 text-right tabular-nums text-emerald-700"
-                                        >
-                                            {formatIDR(
-                                                row.PAYMENT_VALUE_INTEREST,
-                                            )}
-                                        </td>
-                                        <td class="px-4 py-2.5">
-                                            <Badge
-                                                variant={row.PAID_FLAG ===
-                                                "PAID"
-                                                    ? "success"
-                                                    : "default"}
+                                        {#each scheduleColumns as col}
+                                            <td class="whitespace-nowrap px-2.5 py-2 tabular-nums {AMOUNT_FIELDS.has(col.toUpperCase()) ? 'text-right' : ''} text-zinc-800">
+                                                {#if col === "PAID_FLAG"}
+                                                    <Badge
+                                                        variant={row.PAID_FLAG === "PAID"
+                                                            ? "success"
+                                                            : row.PAID_FLAG === "PENDING"
+                                                              ? "warning"
+                                                              : "default"}
+                                                    >
+                                                        {row.PAID_FLAG || "UNPAID"}
+                                                    </Badge>
+                                                {:else}
+                                                    {formatCell(row[col], col)}
+                                                {/if}
+                                            </td>
+                                        {/each}
+                                        <td class="sticky right-0 bg-white px-3 py-2.5 text-right">
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                onclick={() => openEditRow("schedules", `Edit Schedule Angsuran Ke-${row.INSTALLMENT_COUNT ?? ""}`, row)}
                                             >
-                                                {row.PAID_FLAG || "UNPAID"}
-                                            </Badge>
+                                                Edit
+                                            </Button>
                                         </td>
                                     </tr>
                                 {/each}
@@ -361,43 +573,27 @@
             </Card>
         {/if}
 
-        <!-- Tab 3: Arrears -->
+        <!-- Tab 3: Arrears (All Fields + Edit) -->
         {#if activeTab === "arrears"}
             <Card>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm">
-                        <thead
-                            class="border-b border-zinc-200 bg-zinc-50/80 text-xs font-medium text-zinc-500"
-                        >
+                    <table class="w-full text-left text-xs">
+                        <thead class="border-b border-zinc-200 bg-zinc-50/80 font-medium text-zinc-500">
                             <tr>
-                                <th class="px-4 py-3">Status</th>
-                                <th class="px-4 py-3">Start Date</th>
-                                <th class="px-4 py-3">End Date</th>
-                                <th class="px-4 py-3 text-right">
-                                    Tunggakan Pokok
-                                </th>
-                                <th class="px-4 py-3 text-right">
-                                    Tunggakan Bunga
-                                </th>
-                                <th class="px-4 py-3 text-right">Denda</th>
-                                <th class="px-4 py-3 text-right">
-                                    Bayar Pokok
-                                </th>
-                                <th class="px-4 py-3 text-right">
-                                    Bayar Bunga
-                                </th>
-                                <th class="px-4 py-3 text-right">
-                                    Bayar Denda
-                                </th>
-                                <th class="px-4 py-3">Trns Code</th>
+                                {#each arrearsColumns as col}
+                                    <th class="whitespace-nowrap px-3 py-3">{col}</th>
+                                {/each}
+                                {#if arrearsColumns.length > 0}
+                                    <th class="sticky right-0 bg-zinc-50 px-3 py-3 text-right">Aksi</th>
+                                {/if}
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-zinc-200">
                             {#if arrears.length === 0}
                                 <tr>
                                     <td
-                                        colspan="10"
-                                        class="px-4 py-10 text-center text-zinc-500"
+                                        colspan={Math.max(arrearsColumns.length + 1, 1)}
+                                        class="px-4 py-10 text-center text-sm text-zinc-500"
                                     >
                                         Tidak ada data arrears.
                                     </td>
@@ -405,55 +601,19 @@
                             {:else}
                                 {#each arrears as row (row.ID)}
                                     <tr class="hover:bg-zinc-50/70">
-                                        <td class="px-4 py-2.5">
-                                            <Badge
-                                                variant={row.STATUS_REC === "A"
-                                                    ? "danger"
-                                                    : "success"}
+                                        {#each arrearsColumns as col}
+                                            <td class="whitespace-nowrap px-3 py-2.5 tabular-nums {AMOUNT_FIELDS.has(col.toUpperCase()) ? 'text-right' : ''} text-zinc-800">
+                                                {formatCell(row[col], col)}
+                                            </td>
+                                        {/each}
+                                        <td class="sticky right-0 bg-white px-3 py-2.5 text-right">
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                onclick={() => openEditRow("arrears", `Edit Arrears (${row.TRNS_CODE ?? row.START_DATE ?? ""})`, row)}
                                             >
-                                                {row.STATUS_REC || "-"}
-                                            </Badge>
-                                        </td>
-                                        <td class="px-4 py-2.5 tabular-nums">
-                                            {formatDate(row.START_DATE)}
-                                        </td>
-                                        <td class="px-4 py-2.5 tabular-nums">
-                                            {formatDate(row.END_DATE)}
-                                        </td>
-                                        <td
-                                            class="px-4 py-2.5 text-right tabular-nums"
-                                        >
-                                            {formatIDR(row.PAST_DUE_PCPL)}
-                                        </td>
-                                        <td
-                                            class="px-4 py-2.5 text-right tabular-nums"
-                                        >
-                                            {formatIDR(row.PAST_DUE_INTRST)}
-                                        </td>
-                                        <td
-                                            class="px-4 py-2.5 text-right tabular-nums"
-                                        >
-                                            {formatIDR(row.PAST_DUE_PENALTY)}
-                                        </td>
-                                        <td
-                                            class="px-4 py-2.5 text-right tabular-nums text-emerald-700"
-                                        >
-                                            {formatIDR(row.PAID_PCPL)}
-                                        </td>
-                                        <td
-                                            class="px-4 py-2.5 text-right tabular-nums text-emerald-700"
-                                        >
-                                            {formatIDR(row.PAID_INT)}
-                                        </td>
-                                        <td
-                                            class="px-4 py-2.5 text-right tabular-nums text-emerald-700"
-                                        >
-                                            {formatIDR(row.PAID_PENALTY)}
-                                        </td>
-                                        <td
-                                            class="px-4 py-2.5 text-xs text-zinc-500"
-                                        >
-                                            {row.TRNS_CODE || "-"}
+                                                Edit
+                                            </Button>
                                         </td>
                                     </tr>
                                 {/each}
@@ -464,39 +624,27 @@
             </Card>
         {/if}
 
-        <!-- Tab 4: Kwitansi History -->
+        <!-- Tab 4: Kwitansi History (All Fields + Edit) -->
         {#if activeTab === "kwitansi"}
             <Card>
                 <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm">
-                        <thead
-                            class="border-b border-zinc-200 bg-zinc-50/80 text-xs font-medium text-zinc-500"
-                        >
+                    <table class="w-full text-left text-xs">
+                        <thead class="border-b border-zinc-200 bg-zinc-50/80 font-medium text-zinc-500">
                             <tr>
-                                <th class="px-4 py-3">No. Transaksi</th>
-                                <th class="px-4 py-3">Tanggal</th>
-                                <th class="px-4 py-3">Tipe / Metode</th>
-                                <th class="px-4 py-3">Status</th>
-                                <th class="px-4 py-3 text-right">
-                                    Bayar Pokok
-                                </th>
-                                <th class="px-4 py-3 text-right">
-                                    Bayar Bunga
-                                </th>
-                                <th class="px-4 py-3 text-right">
-                                    Bayar Denda
-                                </th>
-                                <th class="px-4 py-3 text-right">
-                                    Total Bayar
-                                </th>
+                                {#each kwitansiColumns as col}
+                                    <th class="whitespace-nowrap px-3 py-3">{col}</th>
+                                {/each}
+                                {#if kwitansiColumns.length > 0}
+                                    <th class="sticky right-0 bg-zinc-50 px-3 py-3 text-right">Aksi</th>
+                                {/if}
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-zinc-200">
                             {#if kwitansi.length === 0}
                                 <tr>
                                     <td
-                                        colspan="8"
-                                        class="px-4 py-10 text-center text-zinc-500"
+                                        colspan={Math.max(kwitansiColumns.length + 1, 1)}
+                                        class="px-4 py-10 text-center text-sm text-zinc-500"
                                     >
                                         Belum ada riwayat kwitansi.
                                     </td>
@@ -504,56 +652,19 @@
                             {:else}
                                 {#each kwitansi as row (row.ID)}
                                     <tr class="hover:bg-zinc-50/70">
-                                        <td
-                                            class="px-4 py-2.5 font-medium tabular-nums"
-                                        >
-                                            {row.NO_TRANSAKSI || "-"}
-                                        </td>
-                                        <td class="px-4 py-2.5 tabular-nums">
-                                            {formatDate(
-                                                row.TGL_TRANSAKSI ||
-                                                    row.CREATED_AT,
-                                            )}
-                                        </td>
-                                        <td class="px-4 py-2.5">
-                                            <div
-                                                class="text-xs font-medium text-zinc-800"
+                                        {#each kwitansiColumns as col}
+                                            <td class="whitespace-nowrap px-3 py-2.5 tabular-nums {AMOUNT_FIELDS.has(col.toUpperCase()) ? 'text-right' : ''} text-zinc-800">
+                                                {formatCell(row[col], col)}
+                                            </td>
+                                        {/each}
+                                        <td class="sticky right-0 bg-white px-3 py-2.5 text-right">
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                onclick={() => openEditRow("kwitansi", `Edit Kwitansi (${row.NO_TRANSAKSI ?? ""})`, row)}
                                             >
-                                                {row.PAYMENT_TYPE || "-"}
-                                            </div>
-                                            <div class="text-xs text-zinc-500">
-                                                {row.METODE_PEMBAYARAN || "-"}
-                                            </div>
-                                        </td>
-                                        <td class="px-4 py-2.5">
-                                            <Badge
-                                                variant={row.STTS_PAYMENT ===
-                                                "CANCEL"
-                                                    ? "danger"
-                                                    : "success"}
-                                            >
-                                                {row.STTS_PAYMENT || "-"}
-                                            </Badge>
-                                        </td>
-                                        <td
-                                            class="px-4 py-2.5 text-right tabular-nums"
-                                        >
-                                            {formatIDR(row.BAYAR_POKOK)}
-                                        </td>
-                                        <td
-                                            class="px-4 py-2.5 text-right tabular-nums"
-                                        >
-                                            {formatIDR(row.BAYAR_BUNGA)}
-                                        </td>
-                                        <td
-                                            class="px-4 py-2.5 text-right tabular-nums"
-                                        >
-                                            {formatIDR(row.BAYAR_DENDA)}
-                                        </td>
-                                        <td
-                                            class="px-4 py-2.5 text-right font-semibold tabular-nums"
-                                        >
-                                            {formatIDR(row.TOTAL_BAYAR)}
+                                                Edit
+                                            </Button>
                                         </td>
                                     </tr>
                                 {/each}
@@ -563,8 +674,162 @@
                 </div>
             </Card>
         {/if}
+
+        <!-- Tab 5: Payment & Payment Detail -->
+        {#if activeTab === "payments"}
+            <div class="space-y-4">
+                {#if payments.length === 0}
+                    <Card class="p-10 text-center text-sm text-zinc-500">
+                        Belum ada riwayat payment.
+                    </Card>
+                {:else}
+                    {#each payments as pay (pay.ID)}
+                        <Card class="overflow-hidden">
+                            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 bg-zinc-50/80 px-4 py-3">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="text-sm font-semibold text-zinc-950 tabular-nums">
+                                        {pay.INVOICE || pay.NO_TRX || "-"}
+                                    </span>
+                                    <Badge variant={pay.STTS_RCRD === "CANCEL" ? "danger" : "success"}>
+                                        {pay.STTS_RCRD || "-"}
+                                    </Badge>
+                                    <span class="text-xs text-zinc-500">
+                                        {pay.TITLE || pay.ACC_KEY || "-"} · {pay.PAYMENT_METHOD || "-"}
+                                    </span>
+                                </div>
+                                <div class="text-sm font-semibold text-zinc-950 tabular-nums">
+                                    {formatNumber(pay.ORIGINAL_AMOUNT)}
+                                </div>
+                            </div>
+
+                            <div class="overflow-x-auto border-b border-zinc-200">
+                                <table class="w-full text-left text-xs">
+                                    <thead class="bg-zinc-50/50 font-medium text-zinc-500">
+                                        <tr>
+                                            {#each paymentColumns as col}
+                                                <th class="whitespace-nowrap px-3 py-2">{col}</th>
+                                            {/each}
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            {#each paymentColumns as col}
+                                                <td class="whitespace-nowrap px-3 py-2 tabular-nums {AMOUNT_FIELDS.has(col.toUpperCase()) ? 'text-right' : ''} text-zinc-800">
+                                                    {formatCell(pay[col], col)}
+                                                </td>
+                                            {/each}
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div class="bg-white px-4 py-3">
+                                <p class="mb-2 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
+                                    Payment Detail ({pay.details?.length ?? 0})
+                                </p>
+                                {#if !pay.details || pay.details.length === 0}
+                                    <p class="text-xs text-zinc-400">Tidak ada detail item.</p>
+                                {:else}
+                                    <div class="overflow-x-auto rounded-md border border-zinc-200">
+                                        <table class="w-full text-left text-xs">
+                                            <thead class="border-b border-zinc-200 bg-zinc-50 font-medium text-zinc-500">
+                                                <tr>
+                                                    {#each Object.keys(pay.details[0]).filter((k) => isVisibleField(k) && k !== "PAYMENT_ID") as dCol}
+                                                        <th class="whitespace-nowrap px-3 py-2">{dCol}</th>
+                                                    {/each}
+                                                </tr>
+                                            </thead>
+                                            <tbody class="divide-y divide-zinc-200">
+                                                {#each pay.details as det (det.ID)}
+                                                    <tr class="hover:bg-zinc-50/70">
+                                                        {#each Object.keys(pay.details[0]).filter((k) => isVisibleField(k) && k !== "PAYMENT_ID") as dCol}
+                                                            <td class="whitespace-nowrap px-3 py-2 tabular-nums {AMOUNT_FIELDS.has(dCol.toUpperCase()) ? 'text-right' : ''} text-zinc-800">
+                                                                {formatCell(det[dCol], dCol)}
+                                                            </td>
+                                                        {/each}
+                                                    </tr>
+                                                {/each}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                {/if}
+                            </div>
+                        </Card>
+                    {/each}
+                {/if}
+            </div>
+        {/if}
     </div>
 </SidebarLayout>
+
+<!-- Modal Edit Row (Schedule / Arrears / Kwitansi) -->
+{#if editRowModal}
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 p-4">
+        <Card class="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden">
+            <div class="flex items-center justify-between border-b border-zinc-200 px-6 py-4">
+                <div>
+                    <h2 class="text-base font-semibold text-zinc-950">
+                        {editRowModal.title}
+                    </h2>
+                    <p class="text-xs text-zinc-500">
+                        Semua field dapat diedit kecuali <span class="font-medium">ID</span> dan <span class="font-medium">LOAN_NUMBER</span>.
+                    </p>
+                </div>
+                <Button
+                    variant="outline"
+                    size="sm"
+                    onclick={() => (editRowModal = null)}
+                    disabled={savingRow}
+                >
+                    ✕
+                </Button>
+            </div>
+
+            <form onsubmit={saveRowEdit} class="flex flex-1 flex-col overflow-hidden">
+                <div class="grid flex-1 grid-cols-1 gap-3 overflow-y-auto p-6 sm:grid-cols-2 lg:grid-cols-3">
+                    {#each Object.entries(editRowModal.draft).filter(([key]) => isVisibleField(key)) as [key]}
+                        {@const locked = LOCKED_FIELDS.has(key)}
+                        <div class="rounded-lg border border-zinc-200 bg-white px-3 py-2">
+                            <label
+                                for={`modal-${key}`}
+                                class="flex items-center justify-between text-[11px] font-medium uppercase tracking-wide text-zinc-500"
+                            >
+                                <span>{key}</span>
+                                {#if locked}
+                                    <span class="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-500">LOCKED</span>
+                                {/if}
+                            </label>
+                            <input
+                                id={`modal-${key}`}
+                                type="text"
+                                bind:value={editRowModal.draft[key]}
+                                disabled={locked}
+                                class="mt-1 h-8 w-full rounded-md border border-zinc-200 px-2.5 text-sm text-zinc-900 tabular-nums focus:border-zinc-900 focus:outline-none disabled:bg-zinc-100 disabled:text-zinc-500"
+                            />
+                        </div>
+                    {/each}
+                </div>
+
+                <div class="flex justify-end gap-2 border-t border-zinc-200 bg-zinc-50 px-6 py-3">
+                    <Button
+                        variant="outline"
+                        onclick={() => (editRowModal = null)}
+                        disabled={savingRow}
+                    >
+                        Batal
+                    </Button>
+                    <Button
+                        type="submit"
+                        variant="default"
+                        disabled={savingRow}
+                    >
+                        {savingRow ? "Menyimpan..." : "Simpan Perubahan"}
+                    </Button>
+                </div>
+            </form>
+        </Card>
+    </div>
+{/if}
 
 <!-- Modal Nonaktifkan Manual (CL / BL / PT) -->
 {#if showModal}
