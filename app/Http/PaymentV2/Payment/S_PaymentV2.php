@@ -377,9 +377,8 @@ class S_PaymentV2
         }
 
         if (!empty($schedulesBuffer)) {
-            M_CreditSchedule::upsert(
+            $this->creditLedger->bulkUpdateSchedules(
                 $schedulesBuffer,
-                ['ID'],
                 [
                     'PAYMENT_VALUE_PRINCIPAL',
                     'PAYMENT_VALUE_INTEREST',

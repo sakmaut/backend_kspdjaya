@@ -9,6 +9,7 @@ use App\Models\M_Credit;
 use App\Models\M_CreditSchedule;
 use App\Models\M_Customer;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 use Ramsey\Uuid\Uuid;
 
 /**
@@ -149,6 +150,44 @@ class S_CreditLedgerV2
         }
 
         $credit->update($payload);
+    }
+
+    /**
+     * Bulk update credit_schedule rows in a single SQL UPDATE ... CASE WHEN query.
+     * Safe even when credit_schedule.ID lacks a PRIMARY KEY / UNIQUE index (unlike upsert()).
+     */
+    public function bulkUpdateSchedules(array $rows, array $columns): void
+    {
+        if (empty($rows) || empty($columns)) {
+            return;
+        }
+
+        $ids = [];
+        $bindings = [];
+        $setClauses = [];
+
+        foreach ($columns as $col) {
+            $cases = [];
+            foreach ($rows as $row) {
+                $id = (string) $row['ID'];
+                $cases[] = 'WHEN ? THEN ?';
+                $bindings[] = $id;
+                $bindings[] = $row[$col] ?? null;
+            }
+            $setClauses[] = "`{$col}` = CASE `ID` " . implode(' ', $cases) . ' END';
+        }
+
+        foreach ($rows as $row) {
+            $ids[] = (string) $row['ID'];
+        }
+        $ids = array_values(array_unique($ids));
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        foreach ($ids as $id) {
+            $bindings[] = $id;
+        }
+
+        $sql = 'UPDATE `credit_schedule` SET ' . implode(', ', $setClauses) . " WHERE `ID` IN ({$placeholders})";
+        DB::update($sql, $bindings);
     }
 
     public function ensureBlacklisted(M_Credit $credit, ?string $invoiceNo = null): void

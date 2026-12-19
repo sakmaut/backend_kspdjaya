@@ -176,9 +176,8 @@ class S_BungaMenurunV2
         }
 
         if (!empty($schedulesBuffer)) {
-            M_CreditSchedule::upsert(
+            $this->creditLedger->bulkUpdateSchedules(
                 $schedulesBuffer,
-                ['ID'],
                 [
                     'PRINCIPAL',
                     'INTEREST',
