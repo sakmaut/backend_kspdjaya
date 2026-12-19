@@ -19,7 +19,10 @@ class CreditWebController extends Controller
     public function index(Request $request): Response
     {
         $search = trim((string) $request->input('q', ''));
-        $status = trim((string) $request->input('status', ''));
+        $hasStatusParam = $request->has('status');
+        $status = $hasStatusParam
+            ? trim((string) $request->input('status', ''))
+            : ($search === '' ? CreditStatus::STATUS_ACTIVE : 'all');
         $creditType = trim((string) $request->input('type', ''));
 
         $query = M_Credit::query()
@@ -27,20 +30,8 @@ class CreditWebController extends Controller
                 'customer:CUST_CODE,NAME',
                 'branch:ID,NAME',
             ])
-            ->when($search !== '', function ($q) use ($search) {
-                $q->where(function ($sub) use ($search) {
-                    $sub->where('LOAN_NUMBER', 'LIKE', "%{$search}%")
-                        ->orWhere('ORDER_NUMBER', 'LIKE', "%{$search}%")
-                        ->orWhere('CUST_CODE', 'LIKE', "%{$search}%")
-                        ->orWhereHas('customer', function ($custQuery) use ($search) {
-                            $custQuery->where('NAME', 'LIKE', "%{$search}%");
-                        });
-                });
-            }, function ($q) {
-                // Jika tidak ada pencarian dan tidak ada filter status manual, secara default tampilkan yang Active saja ('A')
-                $q->where('STATUS', CreditStatus::STATUS_ACTIVE);
-            })
-            ->when($status !== '', fn($q) => $q->where('STATUS', $status))
+            ->when($search !== '', fn($q) => $q->where('LOAN_NUMBER', $search))
+            ->when($status !== '' && strtolower($status) !== 'all', fn($q) => $q->where('STATUS', $status))
             ->when($creditType !== '', fn($q) => $q->where('CREDIT_TYPE', $creditType))
             ->orderByDesc('CREATED_AT');
 

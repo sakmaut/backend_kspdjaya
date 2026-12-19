@@ -15,7 +15,7 @@
     } = $props();
 
     let q = $state(untrack(() => filters.q ?? ""));
-    let status = $state(untrack(() => filters.status ?? ""));
+    let status = $state(untrack(() => filters.status || "A"));
     let type = $state(untrack(() => filters.type ?? ""));
     let debounceTimer = null;
 
@@ -43,7 +43,7 @@
 
     function resetFilters() {
         q = "";
-        status = "";
+        status = "A";
         type = "";
         applyFilters(1);
     }
@@ -132,7 +132,7 @@
                         type="text"
                         bind:value={q}
                         oninput={onSearchInput}
-                        placeholder="Cari no. kontrak, order, kode, atau nama debitur..."
+                        placeholder="Cari no. kontrak (persis)..."
                     />
                 </div>
 
@@ -142,7 +142,7 @@
                         onchange={() => applyFilters(1)}
                         class="h-9 rounded-md border border-zinc-200 bg-white px-3 text-sm text-zinc-700 focus:border-zinc-900 focus:outline-none"
                     >
-                        <option value="">Semua Status</option>
+                        <option value="all">Semua Status</option>
                         <option value="A">Aktif (A)</option>
                         <option value="D">Batal (D)</option>
                         <option value="C">Cancel (C)</option>
@@ -159,7 +159,7 @@
                         <option value="bunga_menurun">Bunga Menurun</option>
                     </select>
 
-                    {#if q || status || type}
+                    {#if q || (status && status !== "A") || type}
                         <Button
                             variant="outline"
                             size="md"
