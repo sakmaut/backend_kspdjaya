@@ -9,6 +9,8 @@
         credit,
         customer = null,
         branch = null,
+        collaterals = [],
+        documents = [],
         schedules = [],
         arrears = [],
         kwitansi = [],
@@ -17,7 +19,7 @@
         flash = { success: null, error: null },
     } = $props();
 
-    const LOCKED_FIELDS = new Set(["ID", "LOAN_NUMBER"]);
+    const LOCKED_FIELDS = new Set(["ID", "LOAN_NUMBER", "CUST_CODE", "CR_CREDIT_ID"]);
     const HIDDEN_FIELDS = new Set(["id", "row_id"]);
 
     function isVisibleField(key) {
@@ -32,8 +34,17 @@
     let creditDraft = $state({});
     let savingCredit = $state(false);
 
-    // Tab 2/3/4: modal edit state for Schedule / Arrears / Kwitansi row
-    let editRowModal = $state(null); // { type: 'schedules'|'arrears'|'kwitansi', title: string, rowId: string, draft: Record<string, any> }
+    // Tab Customer: inline edit state
+    let isEditingCustomer = $state(false);
+    let customerDraft = $state({});
+    let savingCustomer = $state(false);
+
+    // Tab Dokumen & Foto: filter & lightbox preview
+    let docCategory = $state("Semua");
+    let previewDoc = $state(null);
+
+    // Tab 2/3/4/Jaminan: modal edit state
+    let editRowModal = $state(null);
     let savingRow = $state(false);
 
     const deactivateForm = useForm({
@@ -83,6 +94,37 @@
                 },
             },
         );
+    }
+
+    function startEditCustomer() {
+        const copy = {};
+        for (const [k, v] of Object.entries(customer ?? {})) {
+            copy[k] = v ?? "";
+        }
+        customerDraft = copy;
+        isEditingCustomer = true;
+    }
+
+    function saveCustomerFields(e) {
+        e.preventDefault();
+        savingCustomer = true;
+        router.put(
+            `/credits/${credit.ID}/customer`,
+            { fields: customerDraft },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    isEditingCustomer = false;
+                },
+                onFinish: () => {
+                    savingCustomer = false;
+                },
+            },
+        );
+    }
+
+    function isPdfUrl(url) {
+        return String(url ?? "").toLowerCase().includes(".pdf");
     }
 
     function openEditRow(type, title, row) {
@@ -217,6 +259,23 @@
     const creditEntries = $derived(
         Object.entries(credit ?? {}).filter(([key]) => isVisibleField(key)),
     );
+    const customerEntries = $derived(
+        Object.entries(customer ?? {}).filter(([key]) => isVisibleField(key)),
+    );
+    const collateralColumns = $derived(
+        collaterals.length > 0
+            ? Object.keys(collaterals[0]).filter(isVisibleField)
+            : [],
+    );
+    const docCategories = $derived([
+        "Semua",
+        ...Array.from(new Set(documents.map((d) => d.category))),
+    ]);
+    const filteredDocs = $derived(
+        docCategory === "Semua"
+            ? documents
+            : documents.filter((d) => d.category === docCategory),
+    );
     const SCHEDULE_PRIORITY_ORDER = [
         "INSTALLMENT_COUNT",
         "PAYMENT_DATE",
@@ -251,8 +310,16 @@
     );
     const kwitansiColumns = $derived(
         kwitansi.length > 0
-            ? Object.keys(kwitansi[0]).filter(isVisibleField)
+            ? Object.keys(kwitansi[0]).filter(
+                  (k) => isVisibleField(k) && k !== "attachment_url",
+              )
             : [],
+    );
+    const customerDocs = $derived(
+        documents.filter((d) => d.category === "Customer"),
+    );
+    const collateralDocs = $derived(
+        documents.filter((d) => d.category === "Jaminan"),
     );
     const paymentColumns = $derived(
         payments.length > 0
@@ -442,6 +509,36 @@
                     : 'text-zinc-600 hover:text-zinc-950'}"
             >
                 Payment &amp; Detail ({payments.length})
+            </button>
+            <button
+                type="button"
+                onclick={() => (activeTab = "customer")}
+                class="rounded-md px-3 py-1.5 text-xs font-medium transition-colors {activeTab ===
+                'customer'
+                    ? 'bg-white text-zinc-950 shadow-2xs'
+                    : 'text-zinc-600 hover:text-zinc-950'}"
+            >
+                Customer
+            </button>
+            <button
+                type="button"
+                onclick={() => (activeTab = "collaterals")}
+                class="rounded-md px-3 py-1.5 text-xs font-medium transition-colors {activeTab ===
+                'collaterals'
+                    ? 'bg-white text-zinc-950 shadow-2xs'
+                    : 'text-zinc-600 hover:text-zinc-950'}"
+            >
+                Jaminan ({collaterals.length})
+            </button>
+            <button
+                type="button"
+                onclick={() => (activeTab = "documents")}
+                class="rounded-md px-3 py-1.5 text-xs font-medium transition-colors {activeTab ===
+                'documents'
+                    ? 'bg-white text-zinc-950 shadow-2xs'
+                    : 'text-zinc-600 hover:text-zinc-950'}"
+            >
+                Dokumen &amp; Foto ({documents.length})
             </button>
         </div>
 
@@ -731,6 +828,9 @@
                             class="border-b border-zinc-200 bg-zinc-50/80 font-medium text-zinc-500"
                         >
                             <tr>
+                                {#if kwitansiColumns.length > 0}
+                                    <th class="whitespace-nowrap px-3 py-3">Bukti Bayar</th>
+                                {/if}
                                 {#each kwitansiColumns as col}
                                     <th class="whitespace-nowrap px-3 py-3">
                                         {col}
@@ -750,7 +850,7 @@
                                 <tr>
                                     <td
                                         colspan={Math.max(
-                                            kwitansiColumns.length + 1,
+                                            kwitansiColumns.length + 2,
                                             1,
                                         )}
                                         class="px-4 py-10 text-center text-sm text-zinc-500"
@@ -761,6 +861,24 @@
                             {:else}
                                 {#each kwitansi as row (row.ID)}
                                     <tr class="hover:bg-zinc-50/70">
+                                        <td class="whitespace-nowrap px-3 py-2">
+                                            {#if row.attachment_url}
+                                                <button
+                                                    type="button"
+                                                    onclick={() =>
+                                                        (previewDoc = {
+                                                            category: "Pembayaran",
+                                                            type: `Bukti Bayar (${row.NO_TRANSAKSI || "-"})`,
+                                                            url: row.attachment_url,
+                                                        })}
+                                                    class="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-medium text-emerald-700 hover:bg-emerald-100"
+                                                >
+                                                    Lihat Bukti
+                                                </button>
+                                            {:else}
+                                                <span class="text-zinc-400">-</span>
+                                            {/if}
+                                        </td>
                                         {#each kwitansiColumns as col}
                                             <td
                                                 class="whitespace-nowrap px-3 py-2.5 tabular-nums {AMOUNT_FIELDS.has(
@@ -931,8 +1049,336 @@
                 {/if}
             </div>
         {/if}
+
+        <!-- Tab 6: Customer (View & Inline Edit + KTP/KK/Foto Nasabah) -->
+        {#if activeTab === "customer"}
+            <div class="space-y-4">
+                {#if customerDocs.length > 0}
+                    <Card class="p-5">
+                        <h3 class="mb-3 text-sm font-semibold text-zinc-950">
+                            Foto Dokumen Customer (KTP, KK, Foto Nasabah)
+                        </h3>
+                        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                            {#each customerDocs as doc (doc.id + doc.url)}
+                                <button
+                                    type="button"
+                                    onclick={() => (previewDoc = doc)}
+                                    class="group overflow-hidden rounded-lg border border-zinc-200 bg-white text-left transition-shadow hover:shadow-md"
+                                >
+                                    <div class="aspect-4/3 bg-zinc-100 overflow-hidden">
+                                        <img
+                                            src={doc.url}
+                                            alt={doc.type}
+                                            loading="lazy"
+                                            class="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                                        />
+                                    </div>
+                                    <div class="px-2.5 py-2 text-[11px] font-semibold text-zinc-800 truncate">
+                                        {doc.type}
+                                    </div>
+                                </button>
+                            {/each}
+                        </div>
+                    </Card>
+                {/if}
+
+                <Card class="p-5">
+                {#if !customer}
+                    <p class="py-8 text-center text-sm text-zinc-500">
+                        Data customer tidak ditemukan.
+                    </p>
+                {:else}
+                    <div class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 pb-3">
+                        <div>
+                            <h2 class="text-sm font-semibold text-zinc-950">
+                                Data Customer — {customer.NAME ?? "-"}
+                            </h2>
+                            <p class="text-xs text-zinc-500">
+                                Semua field dapat diedit kecuali <span class="font-medium text-zinc-700">CUST_CODE</span>.
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            {#if !isEditingCustomer}
+                                <Button variant="outline" size="sm" onclick={startEditCustomer}>
+                                    Edit Customer
+                                </Button>
+                            {:else}
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onclick={() => (isEditingCustomer = false)}
+                                    disabled={savingCustomer}
+                                >
+                                    Batal
+                                </Button>
+                                <Button
+                                    variant="default"
+                                    size="sm"
+                                    onclick={saveCustomerFields}
+                                    disabled={savingCustomer}
+                                >
+                                    {savingCustomer ? "Menyimpan..." : "Simpan Customer"}
+                                </Button>
+                            {/if}
+                        </div>
+                    </div>
+
+                    {#if !isEditingCustomer}
+                        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            {#each customerEntries as [key, val]}
+                                <div class="rounded-lg border border-zinc-100 bg-zinc-50/70 px-3 py-2">
+                                    <div class="text-[11px] font-medium uppercase tracking-wide text-zinc-500">
+                                        {key}
+                                    </div>
+                                    <div class="mt-0.5 break-all text-sm font-medium text-zinc-900 tabular-nums">
+                                        {formatCell(val, key)}
+                                    </div>
+                                </div>
+                            {/each}
+                        </div>
+                    {:else}
+                        <form onsubmit={saveCustomerFields} class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                            {#each customerEntries as [key]}
+                                {@const locked = LOCKED_FIELDS.has(key)}
+                                <div class="rounded-lg border border-zinc-200 bg-white px-3 py-2">
+                                    <label
+                                        for={`cust-${key}`}
+                                        class="flex items-center justify-between text-[11px] font-medium uppercase tracking-wide text-zinc-500"
+                                    >
+                                        <span>{key}</span>
+                                        {#if locked}
+                                            <span class="rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-500">LOCKED</span>
+                                        {/if}
+                                    </label>
+                                    <input
+                                        id={`cust-${key}`}
+                                        type="text"
+                                        bind:value={customerDraft[key]}
+                                        disabled={locked}
+                                        class="mt-1 h-8 w-full rounded-md border border-zinc-200 px-2.5 text-sm text-zinc-900 tabular-nums focus:border-emerald-600 focus:outline-none disabled:bg-zinc-100 disabled:text-zinc-500"
+                                    />
+                                </div>
+                            {/each}
+                        </form>
+                    {/if}
+                {/if}
+            </Card>
+            </div>
+        {/if}
+
+        <!-- Tab 7: Jaminan / Collateral + Foto Jaminan -->
+        {#if activeTab === "collaterals"}
+            <div class="space-y-4">
+                {#if collateralDocs.length > 0}
+                    <Card class="p-5">
+                        <h3 class="mb-3 text-sm font-semibold text-zinc-950">
+                            Foto Jaminan (Depan, Belakang, Kanan, Kiri, STNK/BPKB)
+                        </h3>
+                        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                            {#each collateralDocs as doc (doc.id + doc.url)}
+                                <button
+                                    type="button"
+                                    onclick={() => (previewDoc = doc)}
+                                    class="group overflow-hidden rounded-lg border border-zinc-200 bg-white text-left transition-shadow hover:shadow-md"
+                                >
+                                    <div class="aspect-4/3 bg-zinc-100 overflow-hidden">
+                                        <img
+                                            src={doc.url}
+                                            alt={doc.type}
+                                            loading="lazy"
+                                            class="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                                        />
+                                    </div>
+                                    <div class="px-2.5 py-2 text-[11px] font-semibold text-zinc-800 truncate">
+                                        {doc.type}
+                                    </div>
+                                </button>
+                            {/each}
+                        </div>
+                    </Card>
+                {/if}
+                {#if collaterals.length === 0}
+                    <Card class="p-10 text-center text-sm text-zinc-500">
+                        Belum ada data jaminan untuk kontrak ini.
+                    </Card>
+                {:else}
+                    {#each collaterals as colItem, idx (colItem.ID)}
+                        <Card class="p-5">
+                            <div class="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-zinc-200 pb-3">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <h3 class="text-sm font-semibold text-zinc-950">
+                                        Jaminan #{idx + 1} · {colItem.BRAND || ""} {colItem.TYPE || colItem.VEHICLE_TYPE || ""}
+                                    </h3>
+                                    {#if colItem.POLICE_NUMBER}
+                                        <Badge variant="outline">{colItem.POLICE_NUMBER}</Badge>
+                                    {/if}
+                                    {#if colItem.STATUS}
+                                        <Badge variant="success">{colItem.STATUS}</Badge>
+                                    {/if}
+                                </div>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onclick={() =>
+                                        openEditRow(
+                                            "collaterals",
+                                            `Edit Jaminan (${colItem.POLICE_NUMBER || colItem.BRAND || idx + 1})`,
+                                            colItem,
+                                        )}
+                                >
+                                    Edit Jaminan
+                                </Button>
+                            </div>
+
+                            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                                {#each collateralColumns as colKey}
+                                    <div class="rounded-lg border border-zinc-100 bg-zinc-50/70 px-3 py-2">
+                                        <div class="text-[11px] font-medium uppercase tracking-wide text-zinc-500">
+                                            {colKey}
+                                        </div>
+                                        <div class="mt-0.5 break-all text-sm font-medium text-zinc-900 tabular-nums">
+                                            {formatCell(colItem[colKey], colKey)}
+                                        </div>
+                                    </div>
+                                {/each}
+                            </div>
+                        </Card>
+                    {/each}
+                {/if}
+            </div>
+        {/if}
+
+        <!-- Tab 8: Dokumen & Foto (KTP, KK, Jaminan, Survey, Bukti Bayar) -->
+        {#if activeTab === "documents"}
+            <Card class="p-5">
+                <div class="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 pb-3">
+                    <div>
+                        <h2 class="text-sm font-semibold text-zinc-950">
+                            Dokumen &amp; Foto ({filteredDocs.length})
+                        </h2>
+                        <p class="text-xs text-zinc-500">
+                            Klik gambar untuk memperbesar (KTP, KK, Foto Nasabah, Jaminan, Survey, &amp; Bukti Pembayaran).
+                        </p>
+                    </div>
+
+                    <div class="flex flex-wrap gap-1.5">
+                        {#each docCategories as cat}
+                            <button
+                                type="button"
+                                onclick={() => (docCategory = cat)}
+                                class="rounded-full px-3 py-1 text-xs font-medium transition-colors {docCategory === cat
+                                    ? 'bg-emerald-700 text-white'
+                                    : 'bg-zinc-100 text-zinc-600 hover:bg-zinc-200'}"
+                            >
+                                {cat}
+                            </button>
+                        {/each}
+                    </div>
+                </div>
+
+                {#if filteredDocs.length === 0}
+                    <p class="py-10 text-center text-sm text-zinc-500">
+                        Belum ada dokumen atau foto pada kategori ini.
+                    </p>
+                {:else}
+                    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                        {#each filteredDocs as doc (doc.id + doc.url)}
+                            <div class="group overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-2xs transition-shadow hover:shadow-md">
+                                <div class="relative aspect-4/3 bg-zinc-100 overflow-hidden">
+                                    {#if isPdfUrl(doc.url)}
+                                        <a
+                                            href={doc.url}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            class="flex h-full w-full flex-col items-center justify-center gap-2 text-zinc-600 hover:text-emerald-700"
+                                        >
+                                            <span class="rounded-lg bg-rose-100 px-2.5 py-1 text-xs font-bold text-rose-700">PDF</span>
+                                            <span class="text-xs font-medium">Buka Dokumen PDF</span>
+                                        </a>
+                                    {:else}
+                                        <button
+                                            type="button"
+                                            onclick={() => (previewDoc = doc)}
+                                            class="h-full w-full cursor-zoom-in"
+                                        >
+                                            <img
+                                                src={doc.url}
+                                                alt={doc.type}
+                                                loading="lazy"
+                                                class="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                                            />
+                                        </button>
+                                    {/if}
+                                    <span class="absolute top-2 left-2 rounded-md bg-zinc-950/75 px-2 py-0.5 text-[10px] font-medium text-white backdrop-blur-xs">
+                                        {doc.category}
+                                    </span>
+                                </div>
+                                <div class="flex items-center justify-between gap-2 px-3 py-2.5">
+                                    <div class="min-w-0">
+                                        <p class="truncate text-xs font-semibold text-zinc-900">
+                                            {doc.type}
+                                        </p>
+                                        {#if doc.created_at}
+                                            <p class="text-[11px] text-zinc-400 tabular-nums">
+                                                {String(doc.created_at).slice(0, 16)}
+                                            </p>
+                                        {/if}
+                                    </div>
+                                    <a
+                                        href={doc.url}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        class="flex-shrink-0 rounded-md border border-zinc-200 px-2 py-1 text-[11px] font-medium text-zinc-600 hover:bg-emerald-50 hover:text-emerald-700"
+                                    >
+                                        Buka ↗
+                                    </a>
+                                </div>
+                            </div>
+                        {/each}
+                    </div>
+                {/if}
+            </Card>
+        {/if}
     </div>
 </SidebarLayout>
+
+<!-- Lightbox Preview Foto -->
+{#if previewDoc}
+    <div
+        role="dialog"
+        aria-modal="true"
+        class="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/80 p-4"
+    >
+        <div class="relative flex max-h-[92vh] max-w-5xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <div class="flex items-center justify-between border-b border-zinc-200 px-5 py-3">
+                <div class="flex items-center gap-2">
+                    <Badge variant="outline">{previewDoc.category}</Badge>
+                    <span class="text-sm font-semibold text-zinc-900">{previewDoc.type}</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <a
+                        href={previewDoc.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="rounded-md border border-zinc-200 px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50"
+                    >
+                        Tab Baru ↗
+                    </a>
+                    <Button variant="outline" size="sm" onclick={() => (previewDoc = null)}>
+                        ✕
+                    </Button>
+                </div>
+            </div>
+            <div class="flex-1 overflow-auto bg-zinc-900 p-4 flex items-center justify-center">
+                <img
+                    src={previewDoc.url}
+                    alt={previewDoc.type}
+                    class="max-h-[78vh] max-w-full rounded-lg object-contain"
+                />
+            </div>
+        </div>
+    </div>
+{/if}
 
 <!-- Modal Edit Row (Schedule / Arrears / Kwitansi) -->
 {#if editRowModal}
@@ -975,7 +1421,7 @@
                 <div
                     class="grid flex-1 grid-cols-1 gap-3 overflow-y-auto p-6 sm:grid-cols-2 lg:grid-cols-3"
                 >
-                    {#each Object.entries(editRowModal.draft).filter( ([key]) => isVisibleField(key), ) as [key]}
+                    {#each Object.entries(editRowModal.draft).filter( ([key]) => isVisibleField(key) && key !== "attachment_url", ) as [key]}
                         {@const locked = LOCKED_FIELDS.has(key)}
                         <div
                             class="rounded-lg border border-zinc-200 bg-white px-3 py-2"

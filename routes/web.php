@@ -17,6 +17,8 @@ Route::middleware([HandleInertiaRequests::class])->group(function () {
         Route::get('/credits', [CreditWebController::class, 'index'])->name('web.credits.list');
         Route::get('/credits/{id}', [CreditWebController::class, 'show'])->name('web.credits.show');
         Route::put('/credits/{id}', [CreditDetailUpdateWebController::class, 'updateCredit'])->name('web.credits.update');
+        Route::put('/credits/{id}/customer', [CreditDetailUpdateWebController::class, 'updateCustomer'])->name('web.credits.customer.update');
+        Route::put('/credits/{id}/collaterals/{collateralId}', [CreditDetailUpdateWebController::class, 'updateCollateral'])->name('web.credits.collaterals.update');
         Route::put('/credits/{id}/schedules/{scheduleId}', [CreditDetailUpdateWebController::class, 'updateSchedule'])->name('web.credits.schedules.update');
         Route::put('/credits/{id}/arrears/{arrearId}', [CreditDetailUpdateWebController::class, 'updateArrear'])->name('web.credits.arrears.update');
         Route::put('/credits/{id}/kwitansi/{kwitansiId}', [CreditDetailUpdateWebController::class, 'updateKwitansi'])->name('web.credits.kwitansi.update');

@@ -4,8 +4,10 @@ namespace App\Http\WEB;
 
 use App\Http\Controllers\Controller;
 use App\Models\M_Arrears;
+use App\Models\M_CrCollateral;
 use App\Models\M_Credit;
 use App\Models\M_CreditSchedule;
+use App\Models\M_Customer;
 use App\Models\M_Kwitansi;
 use Carbon\Carbon;
 use Exception;
@@ -16,7 +18,7 @@ use Illuminate\Support\Facades\DB;
 
 class CreditDetailUpdateWebController extends Controller
 {
-    private const LOCKED_FIELDS = ['ID', 'LOAN_NUMBER'];
+    private const LOCKED_FIELDS = ['ID', 'LOAN_NUMBER', 'CUST_CODE', 'CR_CREDIT_ID'];
 
     public function updateCredit(Request $request, string $id): RedirectResponse
     {
@@ -111,6 +113,56 @@ class CreditDetailUpdateWebController extends Controller
             return back()->with('success', "Kwitansi {$kwitansi->NO_TRANSAKSI} berhasil diperbarui.");
         } catch (Exception $e) {
             return back()->with('error', 'Gagal update Kwitansi: ' . $e->getMessage());
+        }
+    }
+
+    public function updateCustomer(Request $request, string $creditId): RedirectResponse
+    {
+        try {
+            $credit = M_Credit::findOrFail($creditId);
+            $customer = M_Customer::where('CUST_CODE', $credit->CUST_CODE)->firstOrFail();
+
+            $fields = $request->input('fields', []);
+            if (!is_array($fields) || empty($fields)) {
+                return back()->with('error', 'Tidak ada data customer yang dikirim.');
+            }
+
+            DB::transaction(function () use ($customer, $fields, $request) {
+                $payload = $this->filterAllowedFields($customer, $fields);
+                $payload['MOD_DATE'] = Carbon::now('Asia/Jakarta');
+                $payload['MOD_USER'] = (string) $request->session()->get('web_auth_user', 'WEB_ADMIN');
+                $customer->update($payload);
+            });
+
+            return back()->with('success', "Data Customer {$customer->NAME} berhasil diperbarui.");
+        } catch (Exception $e) {
+            return back()->with('error', 'Gagal update Customer: ' . $e->getMessage());
+        }
+    }
+
+    public function updateCollateral(Request $request, string $creditId, string $collateralId): RedirectResponse
+    {
+        try {
+            $credit = M_Credit::findOrFail($creditId);
+            $collateral = M_CrCollateral::where('ID', $collateralId)
+                ->where('CR_CREDIT_ID', $credit->ID)
+                ->firstOrFail();
+
+            $fields = $request->input('fields', []);
+            if (!is_array($fields) || empty($fields)) {
+                return back()->with('error', 'Tidak ada data jaminan yang dikirim.');
+            }
+
+            DB::transaction(function () use ($collateral, $fields, $request) {
+                $payload = $this->filterAllowedFields($collateral, $fields);
+                $payload['MOD_DATE'] = Carbon::now('Asia/Jakarta');
+                $payload['MOD_BY'] = (string) $request->session()->get('web_auth_user', 'WEB_ADMIN');
+                $collateral->update($payload);
+            });
+
+            return back()->with('success', "Data Jaminan ({$collateral->POLICE_NUMBER}) berhasil diperbarui.");
+        } catch (Exception $e) {
+            return back()->with('error', 'Gagal update Jaminan: ' . $e->getMessage());
         }
     }
 

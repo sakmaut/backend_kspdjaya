@@ -5,9 +5,15 @@ namespace App\Http\WEB;
 use App\Enums\CreditStatus;
 use App\Http\Controllers\Controller;
 use App\Models\M_Arrears;
+use App\Models\M_CrCollateral;
+use App\Models\M_CrCollateralDocument;
 use App\Models\M_Credit;
+use App\Models\M_CrSurveyDocument;
+use App\Models\M_Customer;
+use App\Models\M_CustomerDocument;
 use App\Models\M_Kwitansi;
 use App\Models\M_Payment;
+use App\Models\M_PaymentAttachment;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -76,16 +82,25 @@ class CreditWebController extends Controller
     public function show(string $id): Response
     {
         $credit = M_Credit::with([
-            'customer:CUST_CODE,NAME,PHONE_PERSONAL,ADDRESS',
             'branch:ID,NAME,CODE_NUMBER',
+            'cr_application:ID,ORDER_NUMBER,CR_SURVEY_ID',
             'schedules' => fn ($q) => $q->orderBy('INSTALLMENT_COUNT'),
         ])->findOrFail($id);
+
+        $customer = !empty($credit->CUST_CODE)
+            ? M_Customer::where('CUST_CODE', $credit->CUST_CODE)->first()
+            : null;
+
+        $collaterals = M_CrCollateral::where('CR_CREDIT_ID', $credit->ID)
+            ->whereNull('DELETED_AT')
+            ->get();
 
         $arrears = M_Arrears::where('LOAN_NUMBER', $credit->LOAN_NUMBER)
             ->orderBy('START_DATE')
             ->get();
 
-        $kwitansi = M_Kwitansi::where('LOAN_NUMBER', $credit->LOAN_NUMBER)
+        $kwitansi = M_Kwitansi::with('attachment:payment_id,file_attach')
+            ->where('LOAN_NUMBER', $credit->LOAN_NUMBER)
             ->orderByDesc('TGL_TRANSAKSI')
             ->orderByDesc('CREATED_AT')
             ->get();
@@ -96,15 +111,132 @@ class CreditWebController extends Controller
             ->orderByDesc('START_DATE')
             ->get();
 
+        $documents = $this->collectCreditDocuments($credit, $customer, $collaterals, $kwitansi);
+
+        $kwitansiRows = $kwitansi->map(function ($item) {
+            $attrs = $item->getAttributes();
+            $attrs['attachment_url'] = $this->normalizeDocUrl($item->attachment->file_attach ?? null);
+            return $attrs;
+        })->values()->all();
+
         return Inertia::render('Credits/Show', [
             'credit' => $credit->getAttributes(),
-            'customer' => $credit->customer?->toArray(),
+            'customer' => $customer?->getAttributes(),
             'branch' => $credit->branch?->toArray(),
+            'collaterals' => $collaterals->map(fn ($c) => $c->getAttributes())->values()->all(),
+            'documents' => $documents,
             'schedules' => $credit->schedules->toArray(),
             'arrears' => $arrears->toArray(),
-            'kwitansi' => $kwitansi->toArray(),
+            'kwitansi' => $kwitansiRows,
             'payments' => $payments->toArray(),
         ]);
+    }
+
+    protected function collectCreditDocuments(
+        M_Credit $credit,
+        ?M_Customer $customer,
+        $collaterals,
+        $kwitansi
+    ): array {
+        $docs = [];
+
+        if ($customer) {
+            $custDocs = M_CustomerDocument::where('CUSTOMER_ID', $customer->ID)->get();
+            foreach ($custDocs as $d) {
+                $docs[] = [
+                    'id' => $d->ID,
+                    'category' => 'Customer',
+                    'type' => strtoupper((string) ($d->TYPE ?? 'DOKUMEN')),
+                    'url' => $this->normalizeDocUrl($d->PATH),
+                    'created_at' => $d->TIMESTAMP ?? null,
+                ];
+            }
+        }
+
+        $collateralIds = $collaterals->pluck('ID')->filter()->values()->all();
+        if (!empty($collateralIds)) {
+            $colDocs = M_CrCollateralDocument::whereIn('COLLATERAL_ID', $collateralIds)->get();
+            foreach ($colDocs as $d) {
+                $docs[] = [
+                    'id' => $d->ID,
+                    'category' => 'Jaminan',
+                    'type' => strtoupper((string) ($d->TYPE ?? 'JAMINAN')),
+                    'url' => $this->normalizeDocUrl($d->PATH),
+                    'created_at' => null,
+                ];
+            }
+        }
+
+        $surveyId = $credit->cr_application->CR_SURVEY_ID ?? null;
+        if (!empty($surveyId)) {
+            $surveyDocs = M_CrSurveyDocument::where('CR_SURVEY_ID', $surveyId)
+                ->orderByDesc('CREATED_AT')
+                ->get();
+            foreach ($surveyDocs as $d) {
+                $typeUpper = strtoupper((string) ($d->TYPE ?? 'SURVEY'));
+                $category = $this->classifySurveyDocCategory($typeUpper);
+
+                $docs[] = [
+                    'id' => $d->ID,
+                    'category' => $category,
+                    'type' => $typeUpper,
+                    'url' => $this->normalizeDocUrl($d->PATH),
+                    'created_at' => $d->CREATED_AT ?? null,
+                ];
+            }
+        }
+
+        $paymentIds = $kwitansi->pluck('PAYMENT_ID')->filter()->unique()->values()->all();
+        if (!empty($paymentIds)) {
+            $payDocs = M_PaymentAttachment::whereIn('payment_id', $paymentIds)->get();
+            foreach ($payDocs as $d) {
+                $docs[] = [
+                    'id' => $d->id,
+                    'category' => 'Pembayaran',
+                    'type' => 'BUKTI BAYAR',
+                    'url' => $this->normalizeDocUrl($d->file_attach),
+                    'created_at' => $d->create_date ?? null,
+                ];
+            }
+        }
+
+        return array_values(array_filter($docs, fn ($d) => !empty($d['url'])));
+    }
+
+    protected function classifySurveyDocCategory(string $typeUpper): string
+    {
+        foreach (['KTP', 'KK', 'NASABAH', 'DEBITUR', 'CUSTOMER', 'SELFIE', 'PASANGAN', 'PENJAMIN'] as $kw) {
+            if (str_contains($typeUpper, $kw)) {
+                return 'Customer';
+            }
+        }
+
+        foreach (['JAMINAN', 'DEPAN', 'BELAKANG', 'KANAN', 'KIRI', 'STNK', 'BPKB', 'MESIN', 'RANGKA', 'UNIT', 'KENDARAAN', 'NO_POL', 'NOPOL'] as $kw) {
+            if (str_contains($typeUpper, $kw)) {
+                return 'Jaminan';
+            }
+        }
+
+        return 'Survey';
+    }
+
+    protected function normalizeDocUrl(?string $path): ?string
+    {
+        $trimmed = trim((string) ($path ?? ''));
+        if ($trimmed === '') {
+            return null;
+        }
+        if (str_starts_with($trimmed, 'http://') || str_starts_with($trimmed, 'https://')) {
+            return $trimmed;
+        }
+        if (str_starts_with($trimmed, '/')) {
+            return url($trimmed);
+        }
+        if (str_starts_with($trimmed, 'storage/')) {
+            return url('/' . $trimmed);
+        }
+
+        return url('/storage/' . $trimmed);
     }
 
     public function activate(Request $request, string $id): RedirectResponse
