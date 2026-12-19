@@ -34,7 +34,7 @@ class R_StrukturCredit
                 a.INTEREST,
                 a.INSTALLMENT,
                 COALESCE(ar.TOTAL_PENALTY, 0) AS PENALTY,
-                b.ENTRY_DATE AS tgl_byr,
+                DATE(b.ENTRY_DATE) AS tgl_byr,
                 SUM(CASE WHEN c.ACC_KEYS = 'ANGSURAN_POKOK' THEN c.ORIGINAL_AMOUNT ELSE 0 END) AS bayar_pokok,
                 SUM(CASE WHEN c.ACC_KEYS = 'ANGSURAN_BUNGA' THEN c.ORIGINAL_AMOUNT ELSE 0 END) AS bayar_bunga,
                 SUM(CASE WHEN c.ACC_KEYS = 'BAYAR_DENDA' THEN c.ORIGINAL_AMOUNT ELSE 0 END) AS bayar_denda,
@@ -71,8 +71,8 @@ class R_StrukturCredit
                 a.INSTALLMENT,
                 a.PAID_FLAG,
                 ar.TOTAL_PENALTY,
-                b.ENTRY_DATE
-            ORDER BY a.INSTALLMENT_COUNT ASC, b.ENTRY_DATE ASC
+                DATE(b.ENTRY_DATE)
+            ORDER BY a.INSTALLMENT_COUNT ASC, DATE(b.ENTRY_DATE) ASC
         ";
 
         return DB::select($sql, [$loanNumber, $loanNumber]);
