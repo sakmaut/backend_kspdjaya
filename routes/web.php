@@ -6,6 +6,7 @@ use App\Http\WEB\CreditWebController;
 use App\Http\WEB\DashboardWebController;
 use App\Http\WEB\HandleInertiaRequests;
 use App\Http\WEB\MasterMenuWebController;
+use App\Http\WEB\MasterProduct\MasterProductController;
 use App\Http\WEB\Monitoring\CustomerLoanHistoryController;
 use App\Http\WEB\Monitoring\OrderMonitoringController;
 use App\Http\WEB\UserWebController;
@@ -40,6 +41,12 @@ Route::middleware([HandleInertiaRequests::class])->group(function () {
         Route::post('/web/master-menus', [MasterMenuWebController::class, 'store'])->name('web.menus.store');
         Route::put('/web/master-menus/{id}', [MasterMenuWebController::class, 'update'])->name('web.menus.update');
         Route::delete('/web/master-menus/{id}', [MasterMenuWebController::class, 'destroy'])->name('web.menus.destroy');
+
+        Route::get('/web/master-products', [MasterProductController::class, 'index'])->name('web.master_products.index');
+        Route::post('/web/master-products', [MasterProductController::class, 'store'])->name('web.master_products.store');
+        Route::put('/web/master-products/{kategori}', [MasterProductController::class, 'update'])->name('web.master_products.update');
+        Route::delete('/web/master-products/{kategori}', [MasterProductController::class, 'destroy'])->name('web.master_products.destroy');
+        Route::delete('/web/master-products/ranges/{rangeId}', [MasterProductController::class, 'destroyRange'])->name('web.master_products.ranges.destroy');
 
         Route::get('/monitoring/orders', [OrderMonitoringController::class, 'index'])->name('web.monitoring.orders.index');
         Route::get('/monitoring/orders/{order}', [OrderMonitoringController::class, 'show'])->name('web.monitoring.orders.show');
