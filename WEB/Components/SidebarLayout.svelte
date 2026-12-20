@@ -9,6 +9,7 @@
     );
     let isFullscreen = $state(false);
     let isSidebarOpen = $state(true);
+    let isMobileMenuOpen = $state(false);
 
     const todayLabel = new Intl.DateTimeFormat("id-ID", {
         day: "numeric",
@@ -57,12 +58,23 @@
 </script>
 
 <div class="flex h-screen w-full overflow-hidden font-sans bg-white text-zinc-900">
-    <!-- Clean White Left Sidebar -->
+    <!-- Mobile Drawer Backdrop -->
+    {#if !isFullscreen && isMobileMenuOpen}
+        <div
+            class="fixed inset-0 z-40 bg-zinc-900/40 backdrop-blur-xs md:hidden"
+            role="presentation"
+            onclick={() => (isMobileMenuOpen = false)}
+        ></div>
+    {/if}
+
+    <!-- Clean White Left Sidebar (Desktop collapsible + Mobile slide-over drawer) -->
     {#if !isFullscreen}
         <aside
-            class="{isSidebarOpen
-                ? 'w-56'
-                : 'w-16'} flex-shrink-0 bg-white border-r border-zinc-100 flex flex-col justify-between py-5 transition-all duration-200 select-none"
+            class="fixed inset-y-0 left-0 z-50 md:static md:z-auto {isMobileMenuOpen
+                ? 'translate-x-0 w-64'
+                : '-translate-x-full md:translate-x-0'} {isSidebarOpen
+                ? 'md:w-56'
+                : 'md:w-16'} flex-shrink-0 bg-white border-r border-zinc-100 flex flex-col justify-between py-5 transition-all duration-200 select-none"
         >
             <div class="flex flex-col gap-7 w-full {isSidebarOpen ? 'px-4' : 'items-center'}">
                 <!-- Brand -->
@@ -194,14 +206,26 @@
     <!-- Main Content Area -->
     <div class="flex-1 flex flex-col min-w-0 overflow-hidden bg-[#f8fafc]">
         <!-- Top Bar -->
-        <header class="h-14 bg-white/80 backdrop-blur-xs border-b border-zinc-100 flex items-center justify-between px-5 flex-shrink-0">
-            <div class="flex items-center gap-3">
+        <header class="h-14 bg-white/80 backdrop-blur-xs border-b border-zinc-100 flex items-center justify-between px-3 sm:px-5 flex-shrink-0">
+            <div class="flex items-center gap-2 sm:gap-3">
                 {#if !isFullscreen}
+                    <!-- Mobile Drawer Toggle -->
+                    <button
+                        type="button"
+                        onclick={() => (isMobileMenuOpen = !isMobileMenuOpen)}
+                        title="Buka Menu"
+                        class="inline-flex md:hidden h-8 w-8 items-center justify-center rounded-lg border border-zinc-200/80 bg-white text-zinc-500 hover:bg-emerald-50 hover:text-emerald-700 transition-colors"
+                    >
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+                        </svg>
+                    </button>
+                    <!-- Desktop Collapse Toggle -->
                     <button
                         type="button"
                         onclick={() => (isSidebarOpen = !isSidebarOpen)}
                         title={isSidebarOpen ? "Perkecil Menu" : "Buka Menu"}
-                        class="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200/80 bg-white text-zinc-500 hover:bg-emerald-50 hover:text-emerald-700 transition-colors"
+                        class="hidden md:inline-flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-200/80 bg-white text-zinc-500 hover:bg-emerald-50 hover:text-emerald-700 transition-colors"
                     >
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
@@ -214,41 +238,41 @@
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                         </svg>
                     </span>
-                    <span>{todayLabel}</span>
+                    <span class="hidden sm:inline">{todayLabel}</span>
                 </div>
             </div>
 
-            <div class="flex items-center gap-2.5">
+            <div class="flex items-center gap-2">
                 <button
                     type="button"
                     onclick={toggleFullscreen}
                     title={isFullscreen ? "Keluar Full Layar" : "Full Layar"}
-                    class="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-600 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-200 transition-colors"
+                    class="inline-flex items-center gap-1.5 rounded-full border border-zinc-200 bg-white px-2.5 sm:px-3 py-1.5 text-xs font-medium text-zinc-600 hover:bg-emerald-50 hover:text-emerald-700 hover:border-emerald-200 transition-colors"
                 >
                     {#if isFullscreen}
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 9V4.5M9 9H4.5M9 9L3.75 3.75M9 15v4.5M9 15H4.5M9 15l-5.25 5.25M15 9h4.5M15 9V4.5M15 9l5.25-5.25M15 15h4.5M15 15v4.5m0-4.5l5.25 5.25" />
                         </svg>
-                        <span>Normal</span>
+                        <span class="hidden sm:inline">Normal</span>
                     {:else}
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
                         </svg>
-                        <span>Full Layar</span>
+                        <span class="hidden sm:inline">Full Layar</span>
                     {/if}
                 </button>
 
-                <div class="flex items-center gap-2 rounded-full border border-zinc-200/80 bg-white pl-1.5 pr-3 py-1">
+                <div class="flex items-center gap-2 rounded-full border border-zinc-200/80 bg-white pl-1.5 pr-2.5 sm:pr-3 py-1">
                     <div class="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-700 text-[11px] font-bold text-white">
                         {currentAuthUser.charAt(0).toUpperCase()}
                     </div>
-                    <span class="text-xs font-medium text-zinc-700">{currentAuthUser}</span>
+                    <span class="hidden sm:inline text-xs font-medium text-zinc-700">{currentAuthUser}</span>
                 </div>
             </div>
         </header>
 
         <!-- Scrollable Page Content -->
-        <main class="flex-1 overflow-y-auto p-5 lg:p-7">
+        <main class="flex-1 overflow-y-auto p-3 sm:p-5 lg:p-7">
             {@render children?.()}
         </main>
     </div>

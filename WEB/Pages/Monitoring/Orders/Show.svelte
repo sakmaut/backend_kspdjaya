@@ -842,7 +842,71 @@
 
                     <!-- 4.3 Tabel Fasilitas Kredit (SLIK Style) -->
                     <Card class="overflow-hidden">
-                        <div class="overflow-x-auto">
+                        <!-- Mobile Card View -->
+                        <div class="md:hidden divide-y divide-zinc-100">
+                            {#if historyLoading}
+                                <div class="px-4 py-8 text-center text-xs text-zinc-400">Memuat data SLIK internal...</div>
+                            {:else if (historyData.items?.length || 0) === 0}
+                                <div class="px-4 py-8 text-center text-xs text-zinc-400">
+                                    Tidak ada fasilitas kredit untuk filter ini.
+                                </div>
+                            {:else}
+                                {#each historyData.items as row}
+                                    <div class="p-4 space-y-2.5 text-xs {row.is_current_order ? 'bg-emerald-50/50' : ''}">
+                                        <div class="flex items-start justify-between gap-2">
+                                            <div>
+                                                <div class="font-bold text-zinc-900">
+                                                    {row.order_number}
+                                                    {#if row.is_current_order}
+                                                        <span class="ml-1 px-2 py-0.5 rounded-full text-[10px] bg-emerald-700 text-white">Saat Ini</span>
+                                                    {/if}
+                                                </div>
+                                                <div class="font-mono text-[11px] text-zinc-500 mt-0.5">Kontrak: {row.loan_number}</div>
+                                            </div>
+                                            <span class="inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-semibold border {row.kol_code >= 3 ? 'bg-red-50 text-red-700 border-red-200' : row.kol_code === 2 ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}">
+                                                {row.collectibility_status}
+                                            </span>
+                                        </div>
+
+                                        <div class="grid grid-cols-2 gap-2 pt-1">
+                                            <div>
+                                                <div class="text-[10px] text-zinc-400">Plafon</div>
+                                                <div class="font-semibold text-zinc-900">{formatRupiah(row.loan_amount)}</div>
+                                            </div>
+                                            <div>
+                                                <div class="text-[10px] text-zinc-400">Baki Debet (OS)</div>
+                                                <div class="font-semibold text-zinc-900">{formatRupiah(row.outstanding)}</div>
+                                            </div>
+                                            <div>
+                                                <div class="text-[10px] text-zinc-400">Tunggakan / DPD</div>
+                                                <div class="font-medium text-red-600">{formatRupiah(row.arrears)} ({row.dpd_days ?? 0} hr)</div>
+                                            </div>
+                                            <div>
+                                                <div class="text-[10px] text-zinc-400">Kondisi / Cabang</div>
+                                                <div class="text-zinc-700">{row.loan_status} · {row.branch_name}</div>
+                                            </div>
+                                        </div>
+
+                                        {#if row.credit_id}
+                                            <div class="pt-2 border-t border-zinc-100">
+                                                <Button variant="outline" size="sm" class="w-full" onclick={() => router.get(`/credits/${row.credit_id}`)}>
+                                                    Lihat Detail Kredit
+                                                </Button>
+                                            </div>
+                                        {:else if row.order_id && !row.is_current_order}
+                                            <div class="pt-2 border-t border-zinc-100">
+                                                <Button variant="outline" size="sm" class="w-full" onclick={() => router.get(`/monitoring/orders/${row.order_id}`)}>
+                                                    Detail Order
+                                                </Button>
+                                            </div>
+                                        {/if}
+                                    </div>
+                                {/each}
+                            {/if}
+                        </div>
+
+                        <!-- Desktop Table -->
+                        <div class="hidden md:block overflow-x-auto">
                             <table class="w-full text-left border-collapse text-xs">
                                 <thead>
                                     <tr class="border-b border-zinc-100 bg-zinc-50/70 text-[11px] font-semibold uppercase text-zinc-500">

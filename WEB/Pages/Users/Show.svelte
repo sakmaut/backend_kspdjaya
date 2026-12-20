@@ -5,6 +5,7 @@
     import Button from "../../Components/Button.svelte";
     import Badge from "../../Components/Badge.svelte";
     import SidebarLayout from "../../Components/SidebarLayout.svelte";
+    import Select from "../../Components/Select.svelte";
 
     let {
         user,
@@ -299,11 +300,11 @@
                         </div>
                         <div>
                             <label class="text-[11px] font-medium uppercase text-zinc-500" for="u-branch">Cabang</label>
-                            <select id="u-branch" bind:value={userForm.branch_id} required class="mt-1 h-9 w-full rounded-md border border-zinc-200 bg-white px-3 text-sm focus:border-emerald-600 focus:outline-none">
+                            <Select id="u-branch" bind:value={userForm.branch_id} required wrapperClass="w-full mt-1" class="rounded-md text-sm">
                                 {#each branches as b (b.ID)}
                                     <option value={b.ID}>{b.NAME} ({b.CODE_NUMBER})</option>
                                 {/each}
-                            </select>
+                            </Select>
                         </div>
                         <div>
                             <label class="text-[11px] font-medium uppercase text-zinc-500" for="u-pos">Posisi</label>
@@ -311,10 +312,10 @@
                         </div>
                         <div>
                             <label class="text-[11px] font-medium uppercase text-zinc-500" for="u-status">Status</label>
-                            <select id="u-status" bind:value={userForm.status} class="mt-1 h-9 w-full rounded-md border border-zinc-200 bg-white px-3 text-sm focus:border-emerald-600 focus:outline-none">
+                            <Select id="u-status" bind:value={userForm.status} wrapperClass="w-full mt-1" class="rounded-md text-sm">
                                 <option value="active">active</option>
                                 <option value="inactive">inactive</option>
-                            </select>
+                            </Select>
                         </div>
                         <div>
                             <label class="text-[11px] font-medium uppercase text-zinc-500" for="u-email">Email</label>

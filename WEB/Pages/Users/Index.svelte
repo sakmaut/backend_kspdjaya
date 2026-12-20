@@ -2,10 +2,11 @@
     import { router } from "@inertiajs/svelte";
     import { untrack } from "svelte";
     import Card from "../../Components/Card.svelte";
-    import Input from "../../Components/Input.svelte";
     import Button from "../../Components/Button.svelte";
     import Badge from "../../Components/Badge.svelte";
     import SidebarLayout from "../../Components/SidebarLayout.svelte";
+    import Select from "../../Components/Select.svelte";
+    import DataTable from "../../Components/DataTable.svelte";
 
     let {
         users,
@@ -22,6 +23,16 @@
     let status = $state(untrack(() => filters.status || "active"));
     let debounceTimer = null;
 
+    const columns = [
+        { key: "user", label: "Nama / Username" },
+        { key: "employee_id", label: "Employee ID" },
+        { key: "branch", label: "Cabang" },
+        { key: "position", label: "Posisi" },
+        { key: "contact", label: "No. HP / Email" },
+        { key: "status", label: "Status" },
+        { key: "action", label: "Aksi", align: "right" },
+    ];
+
     function applyFilters(page = 1) {
         router.get(
             "/web/users",
@@ -32,11 +43,7 @@
                 status: status || undefined,
                 page: page > 1 ? page : undefined,
             },
-            {
-                preserveState: true,
-                preserveScroll: true,
-                replace: true,
-            },
+            { preserveState: true, preserveScroll: true, replace: true }
         );
     }
 
@@ -67,7 +74,7 @@
                 <h1 class="text-xl font-bold tracking-tight text-zinc-950">
                     Manajemen User
                 </h1>
-                <p class="text-xs text-zinc-500">
+                <p class="text-xs text-zinc-500 mt-0.5">
                     Daftar user, penempatan cabang, posisi, dan hak akses menu.
                 </p>
             </div>
@@ -95,145 +102,164 @@
             </Card>
         </div>
 
-        <!-- Table Card -->
-        <Card>
-            <!-- Toolbar -->
-            <div class="flex flex-col gap-3 border-b border-zinc-200 p-4 lg:flex-row lg:items-center lg:justify-between">
-                <div class="relative flex-1 lg:max-w-sm">
-                    <Input
-                        type="text"
-                        bind:value={q}
-                        oninput={onSearchInput}
-                        placeholder="Cari nama, username, NIK, atau email..."
-                    />
+        <!-- Unified DataTable -->
+        <DataTable
+            {columns}
+            items={users.data || []}
+            emptyText="Tidak ada data user ditemukan."
+            onRowClick={(row) => router.visit(`/web/users/${row.id}`)}
+        >
+            {#snippet toolbar()}
+                <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                    <div class="relative flex-1 lg:max-w-sm">
+                        <input
+                            type="text"
+                            bind:value={q}
+                            oninput={onSearchInput}
+                            placeholder="Cari nama, username, NIK, atau email..."
+                            class="w-full h-9 rounded-full border border-zinc-200 bg-white px-4 text-xs text-zinc-800 placeholder:text-zinc-400 focus:outline-none focus:border-emerald-600"
+                        />
+                    </div>
+
+                    <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+                        <Select
+                            bind:value={branchId}
+                            onchange={() => applyFilters(1)}
+                            wrapperClass="col-span-2 sm:w-auto"
+                        >
+                            <option value="">Semua Cabang</option>
+                            {#each branches as b (b.ID)}
+                                <option value={b.ID}>{b.NAME} ({b.CODE_NUMBER})</option>
+                            {/each}
+                        </Select>
+
+                        <Select
+                            bind:value={position}
+                            onchange={() => applyFilters(1)}
+                            wrapperClass="w-full sm:w-auto"
+                        >
+                            <option value="">Semua Posisi</option>
+                            {#each positions as pos}
+                                <option value={pos}>{pos}</option>
+                            {/each}
+                        </Select>
+
+                        <Select
+                            bind:value={status}
+                            onchange={() => applyFilters(1)}
+                            wrapperClass="w-full sm:w-auto"
+                        >
+                            <option value="all">Semua Status</option>
+                            <option value="active">Active</option>
+                            <option value="inactive">Inactive</option>
+                        </Select>
+
+                        {#if q || branchId || position || (status && status !== "active")}
+                            <Button variant="outline" size="sm" class="col-span-2 sm:col-span-1" onclick={resetFilters}>
+                                Reset
+                            </Button>
+                        {/if}
+                    </div>
                 </div>
+            {/snippet}
 
-                <div class="flex flex-wrap items-center gap-2">
-                    <select
-                        bind:value={branchId}
-                        onchange={() => applyFilters(1)}
-                        class="h-9 rounded-md border border-zinc-200 bg-white px-3 text-sm text-zinc-700 focus:border-emerald-600 focus:outline-none"
+            {#snippet mobileRow(item)}
+                <div class="space-y-2.5">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <div class="text-sm font-semibold text-zinc-900">{item.fullname || "-"}</div>
+                            <div class="text-xs text-emerald-700 font-medium">@{item.username || "-"}</div>
+                        </div>
+                        <Badge variant={item.status === "active" ? "success" : "danger"}>
+                            {item.status || "-"}
+                        </Badge>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 text-xs pt-1">
+                        <div>
+                            <div class="text-[10px] text-zinc-400">Cabang</div>
+                            <div class="font-medium text-zinc-800">{item.branch_name}</div>
+                        </div>
+                        <div>
+                            <div class="text-[10px] text-zinc-400">Posisi</div>
+                            <div class="text-zinc-700">{item.position || "-"}</div>
+                        </div>
+                        <div>
+                            <div class="text-[10px] text-zinc-400">Employee ID</div>
+                            <div class="font-mono text-zinc-700">{item.employee_id || "-"}</div>
+                        </div>
+                        <div>
+                            <div class="text-[10px] text-zinc-400">Kontak</div>
+                            <div class="text-zinc-700 truncate">{item.mobile_number || item.email || "-"}</div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-end pt-2 border-t border-zinc-100 text-[11px] font-semibold text-emerald-700">
+                        Lihat Detail →
+                    </div>
+                </div>
+            {/snippet}
+
+            {#snippet row(item)}
+                <td class="px-4 py-3.5">
+                    <div class="font-semibold text-zinc-900">{item.fullname || "-"}</div>
+                    <div class="text-[11px] text-emerald-700 font-medium">@{item.username || "-"}</div>
+                </td>
+                <td class="px-4 py-3.5 text-xs font-mono tabular-nums text-zinc-700">
+                    {item.employee_id || "-"}
+                </td>
+                <td class="px-4 py-3.5">
+                    <div class="text-xs font-medium text-zinc-900">{item.branch_name}</div>
+                    <div class="text-[11px] text-zinc-400">{item.branch_code}</div>
+                </td>
+                <td class="px-4 py-3.5">
+                    <Badge variant="outline">{item.position || "-"}</Badge>
+                </td>
+                <td class="px-4 py-3.5 text-xs text-zinc-600">
+                    <div>{item.mobile_number || "-"}</div>
+                    <div class="text-[11px] text-zinc-400">{item.email || "-"}</div>
+                </td>
+                <td class="px-4 py-3.5">
+                    <Badge variant={item.status === "active" ? "success" : "danger"}>
+                        {item.status || "-"}
+                    </Badge>
+                </td>
+                <td class="px-4 py-3.5 text-right">
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onclick={(e) => {
+                            e.stopPropagation();
+                            router.visit(`/web/users/${item.id}`);
+                        }}
                     >
-                        <option value="">Semua Cabang</option>
-                        {#each branches as b (b.ID)}
-                            <option value={b.ID}>{b.NAME} ({b.CODE_NUMBER})</option>
-                        {/each}
-                    </select>
+                        Detail
+                    </Button>
+                </td>
+            {/snippet}
 
-                    <select
-                        bind:value={position}
-                        onchange={() => applyFilters(1)}
-                        class="h-9 rounded-md border border-zinc-200 bg-white px-3 text-sm text-zinc-700 focus:border-emerald-600 focus:outline-none"
-                    >
-                        <option value="">Semua Posisi</option>
-                        {#each positions as pos}
-                            <option value={pos}>{pos}</option>
-                        {/each}
-                    </select>
-
-                    <select
-                        bind:value={status}
-                        onchange={() => applyFilters(1)}
-                        class="h-9 rounded-md border border-zinc-200 bg-white px-3 text-sm text-zinc-700 focus:border-emerald-600 focus:outline-none"
-                    >
-                        <option value="all">Semua Status</option>
-                        <option value="active">Active</option>
-                        <option value="inactive">Inactive</option>
-                    </select>
-
-                    {#if q || branchId || position || (status && status !== "active")}
-                        <Button variant="outline" size="md" onclick={resetFilters}>
-                            Reset
-                        </Button>
+            {#snippet footer()}
+                <div class="flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div>
+                        Menampilkan <span class="font-medium text-zinc-800">{users.from ?? 0}</span>–<span class="font-medium text-zinc-800">{users.to ?? 0}</span> dari <span class="font-medium text-zinc-800">{users.total ?? 0}</span> user
+                    </div>
+                    {#if users.last_page > 1}
+                        <div class="flex flex-wrap items-center gap-1">
+                            {#each users.links as link}
+                                <Button
+                                    variant={link.active ? "default" : "outline"}
+                                    size="sm"
+                                    disabled={!link.url}
+                                    onclick={() => goToUrl(link.url)}
+                                    class="min-w-8"
+                                >
+                                    {@html link.label}
+                                </Button>
+                            {/each}
+                        </div>
                     {/if}
                 </div>
-            </div>
-
-            <!-- Table -->
-            <div class="overflow-x-auto">
-                <table class="w-full text-left text-sm">
-                    <thead class="border-b border-zinc-200 bg-zinc-50/80 text-xs font-medium text-zinc-500">
-                        <tr>
-                            <th class="px-4 py-3">Nama / Username</th>
-                            <th class="px-4 py-3">Employee ID</th>
-                            <th class="px-4 py-3">Cabang</th>
-                            <th class="px-4 py-3">Posisi</th>
-                            <th class="px-4 py-3">No. HP / Email</th>
-                            <th class="px-4 py-3">Status</th>
-                            <th class="px-4 py-3 text-right">Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-zinc-200">
-                        {#if users.data.length === 0}
-                            <tr>
-                                <td colspan="7" class="px-4 py-12 text-center text-sm text-zinc-500">
-                                    Tidak ada data user ditemukan.
-                                </td>
-                            </tr>
-                        {:else}
-                            {#each users.data as row (row.id)}
-                                <tr class="transition-colors hover:bg-zinc-50/70">
-                                    <td class="px-4 py-3">
-                                        <div class="font-medium text-zinc-950">{row.fullname || "-"}</div>
-                                        <div class="text-xs text-zinc-500">@{row.username || "-"}</div>
-                                    </td>
-                                    <td class="px-4 py-3 text-xs tabular-nums text-zinc-700">
-                                        {row.employee_id || "-"}
-                                    </td>
-                                    <td class="px-4 py-3">
-                                        <div class="text-sm text-zinc-900">{row.branch_name}</div>
-                                        <div class="text-xs text-zinc-400">{row.branch_code}</div>
-                                    </td>
-                                    <td class="px-4 py-3">
-                                        <Badge variant="outline">{row.position || "-"}</Badge>
-                                    </td>
-                                    <td class="px-4 py-3 text-xs text-zinc-600">
-                                        <div>{row.mobile_number || "-"}</div>
-                                        <div class="text-zinc-400">{row.email || "-"}</div>
-                                    </td>
-                                    <td class="px-4 py-3">
-                                        <Badge variant={row.status === "active" ? "success" : "danger"}>
-                                            {row.status || "-"}
-                                        </Badge>
-                                    </td>
-                                    <td class="px-4 py-3 text-right">
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            onclick={() => router.visit(`/web/users/${row.id}`)}
-                                        >
-                                            Detail
-                                        </Button>
-                                    </td>
-                                </tr>
-                            {/each}
-                        {/if}
-                    </tbody>
-                </table>
-            </div>
-
-            <!-- Pagination -->
-            {#if users.last_page > 1}
-                <div class="flex flex-wrap items-center justify-between gap-3 border-t border-zinc-200 px-4 py-3 text-xs text-zinc-500">
-                    <div>
-                        Menampilkan {users.from ?? 0}–{users.to ?? 0} dari {users.total ?? 0} user
-                    </div>
-                    <div class="flex flex-wrap gap-1">
-                        {#each users.links as link}
-                            <button
-                                type="button"
-                                disabled={!link.url}
-                                onclick={() => goToUrl(link.url)}
-                                class="rounded-md border px-2.5 py-1 text-xs font-medium transition-colors {link.active
-                                    ? 'border-emerald-700 bg-emerald-700 text-white'
-                                    : 'border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50'} disabled:opacity-40"
-                            >
-                                {@html link.label}
-                            </button>
-                        {/each}
-                    </div>
-                </div>
-            {/if}
-        </Card>
+            {/snippet}
+        </DataTable>
     </div>
 </SidebarLayout>

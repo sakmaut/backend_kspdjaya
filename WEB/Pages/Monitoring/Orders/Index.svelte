@@ -2,8 +2,9 @@
     import { router } from "@inertiajs/svelte";
     import { untrack } from "svelte";
     import SidebarLayout from "../../../Components/SidebarLayout.svelte";
-    import Card from "../../../Components/Card.svelte";
     import Button from "../../../Components/Button.svelte";
+    import Select from "../../../Components/Select.svelte";
+    import DataTable from "../../../Components/DataTable.svelte";
 
     let {
         authUser = "",
@@ -21,6 +22,21 @@
     let dateTo = $state(untrack(() => filters.date_to || ""));
     let loading = $state(false);
     let debounceTimer;
+
+    const columns = [
+        { key: "order_number", label: "Nomor Order" },
+        { key: "submission_date", label: "Tgl Pengajuan" },
+        { key: "customer_name", label: "Customer" },
+        { key: "nik", label: "NIK" },
+        { key: "product", label: "Produk" },
+        { key: "amount", label: "Nominal", align: "right" },
+        { key: "branch", label: "Cabang" },
+        { key: "surveyor", label: "Surveyor" },
+        { key: "survey_status", label: "Status Survei" },
+        { key: "order_status", label: "Status Order" },
+        { key: "updated", label: "Diperbarui" },
+        { key: "action", label: "Aksi", align: "center" },
+    ];
 
     function buildParams(page = 1) {
         const params = {};
@@ -109,7 +125,7 @@
 </svelte:head>
 
 <SidebarLayout {authUser}>
-    <div class="space-y-6 p-2 sm:p-4">
+    <div class="space-y-6">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
                 <h1 class="text-xl font-bold text-zinc-900 tracking-tight">Cek Orders</h1>
@@ -122,182 +138,190 @@
             </div>
         </div>
 
-        <Card class="overflow-hidden">
-            <!-- Simple & Padded Filter Toolbar -->
-            <div class="flex flex-col gap-3 border-b border-zinc-100 p-4 sm:p-5 lg:flex-row lg:items-center lg:justify-between">
-                <div class="flex-1 lg:max-w-sm">
-                    <input
-                        type="text"
-                        bind:value={q}
-                        oninput={scheduleSearch}
-                        placeholder="Cari No. Order, Nama Customer, atau NIK..."
-                        class="w-full h-9 rounded-full border border-zinc-200 bg-white px-4 text-xs text-zinc-800 placeholder:text-zinc-400 focus:outline-none focus:border-emerald-600"
-                    />
-                </div>
+        <DataTable
+            {columns}
+            items={orders}
+            {loading}
+            loadingText="Memuat data order..."
+            emptyText="Tidak ada data order yang sesuai dengan filter."
+            onRowClick={(item) => goDetail(item.id)}
+        >
+            {#snippet toolbar()}
+                <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                    <div class="flex-1 lg:max-w-sm">
+                        <input
+                            type="text"
+                            bind:value={q}
+                            oninput={scheduleSearch}
+                            placeholder="Cari No. Order, Nama Customer, atau NIK..."
+                            class="w-full h-9 rounded-full border border-zinc-200 bg-white px-4 text-xs text-zinc-800 placeholder:text-zinc-400 focus:outline-none focus:border-emerald-600"
+                        />
+                    </div>
 
-                <div class="flex flex-wrap items-center gap-2">
-                    <select
-                        bind:value={branchId}
-                        onchange={() => fetchOrders(1)}
-                        class="h-9 rounded-full border border-zinc-200 bg-white px-3.5 text-xs text-zinc-700 focus:outline-none focus:border-emerald-600"
-                    >
-                        <option value="">Semua Cabang</option>
-                        {#each filterOptions.branches || [] as b}
-                            <option value={b.id}>{b.name}</option>
-                        {/each}
-                    </select>
-
-                    <select
-                        bind:value={orderStatus}
-                        onchange={() => fetchOrders(1)}
-                        class="h-9 rounded-full border border-zinc-200 bg-white px-3.5 text-xs text-zinc-700 focus:outline-none focus:border-emerald-600"
-                    >
-                        <option value="">Semua Status Order</option>
-                        {#each filterOptions.order_statuses || [] as st}
-                            <option value={st}>{st}</option>
-                        {/each}
-                    </select>
-
-                    <select
-                        bind:value={surveyStatus}
-                        onchange={() => fetchOrders(1)}
-                        class="h-9 rounded-full border border-zinc-200 bg-white px-3.5 text-xs text-zinc-700 focus:outline-none focus:border-emerald-600"
-                    >
-                        <option value="">Semua Status Survei</option>
-                        {#each filterOptions.survey_statuses || [] as st}
-                            <option value={st}>{st}</option>
-                        {/each}
-                    </select>
-
-                    <input
-                        type="date"
-                        bind:value={dateFrom}
-                        onchange={() => fetchOrders(1)}
-                        title="Tanggal Dari"
-                        class="h-9 rounded-full border border-zinc-200 bg-white px-3 text-xs text-zinc-700 focus:outline-none focus:border-emerald-600"
-                    />
-
-                    <input
-                        type="date"
-                        bind:value={dateTo}
-                        onchange={() => fetchOrders(1)}
-                        title="Tanggal Sampai"
-                        class="h-9 rounded-full border border-zinc-200 bg-white px-3 text-xs text-zinc-700 focus:outline-none focus:border-emerald-600"
-                    />
-
-                    {#if q || branchId || orderStatus || surveyStatus || dateFrom || dateTo}
-                        <Button variant="outline" size="sm" onclick={resetFilters}>Reset</Button>
-                    {/if}
-                </div>
-            </div>
-
-            <!-- Table -->
-            <div class="overflow-x-auto">
-                <table class="w-full text-left border-collapse">
-                    <thead>
-                        <tr class="border-b border-zinc-100 bg-zinc-50/70 text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
-                            <th class="px-4 py-3">Nomor Order</th>
-                            <th class="px-4 py-3">Tgl Pengajuan</th>
-                            <th class="px-4 py-3">Customer</th>
-                            <th class="px-4 py-3">NIK</th>
-                            <th class="px-4 py-3">Produk</th>
-                            <th class="px-4 py-3 text-right">Nominal</th>
-                            <th class="px-4 py-3">Cabang</th>
-                            <th class="px-4 py-3">Surveyor</th>
-                            <th class="px-4 py-3">Status Survei</th>
-                            <th class="px-4 py-3">Status Order</th>
-                            <th class="px-4 py-3">Diperbarui</th>
-                            <th class="px-4 py-3 text-center">Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-zinc-100 text-xs">
-                        {#if loading}
-                            <tr>
-                                <td colspan="12" class="px-4 py-8 text-center text-zinc-400">
-                                    Memuat data order...
-                                </td>
-                            </tr>
-                        {:else if orders.length === 0}
-                            <tr>
-                                <td colspan="12" class="px-4 py-10 text-center text-zinc-400">
-                                    Tidak ada data order yang sesuai dengan filter.
-                                </td>
-                            </tr>
-                        {:else}
-                            {#each orders as item (item.id)}
-                                <tr
-                                    onclick={() => goDetail(item.id)}
-                                    class="hover:bg-emerald-50/40 transition-colors cursor-pointer"
-                                >
-                                    <td class="px-4 py-3 font-semibold text-emerald-700 hover:underline whitespace-nowrap">
-                                        {item.order_number}
-                                    </td>
-                                    <td class="px-4 py-3 text-zinc-600 whitespace-nowrap">{formatDate(item.submission_date)}</td>
-                                    <td class="px-4 py-3 font-medium text-zinc-800">{item.customer_name}</td>
-                                    <td class="px-4 py-3 font-mono text-[11px] text-zinc-500 whitespace-nowrap">{item.nik_masked}</td>
-                                    <td class="px-4 py-3 text-zinc-600">{item.product_type}</td>
-                                    <td class="px-4 py-3 text-right font-medium text-zinc-800 whitespace-nowrap">{formatRupiah(item.submission_amount)}</td>
-                                    <td class="px-4 py-3 text-zinc-600">{item.branch_name}</td>
-                                    <td class="px-4 py-3 text-zinc-600">{item.surveyor_name}</td>
-                                    <td class="px-4 py-3 whitespace-nowrap">
-                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold border {statusBadgeClass(item.survey_status)}">
-                                            {item.survey_status}
-                                        </span>
-                                    </td>
-                                    <td class="px-4 py-3 whitespace-nowrap">
-                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold border {statusBadgeClass(item.order_status)}">
-                                            {item.order_status}
-                                        </span>
-                                    </td>
-                                    <td class="px-4 py-3 text-zinc-500 whitespace-nowrap">{formatDate(item.last_updated)}</td>
-                                    <td class="px-4 py-3 text-center whitespace-nowrap">
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            onclick={(e) => {
-                                                e.stopPropagation();
-                                                goDetail(item.id);
-                                            }}
-                                        >
-                                            Detail
-                                        </Button>
-                                    </td>
-                                </tr>
+                    <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+                        <Select
+                            bind:value={branchId}
+                            onchange={() => fetchOrders(1)}
+                            wrapperClass="col-span-2 sm:w-auto"
+                        >
+                            <option value="">Semua Cabang</option>
+                            {#each filterOptions.branches || [] as b}
+                                <option value={b.id}>{b.name}</option>
                             {/each}
-                        {/if}
-                    </tbody>
-                </table>
-            </div>
+                        </Select>
 
-            <!-- Pagination -->
-            <div class="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3.5 border-t border-zinc-100 text-xs text-zinc-500">
-                <div>
-                    Menampilkan <span class="font-medium text-zinc-800">{pagination.from || 0}</span> -
-                    <span class="font-medium text-zinc-800">{pagination.to || 0}</span> dari
-                    <span class="font-medium text-zinc-800">{pagination.total || 0}</span> order
+                        <Select
+                            bind:value={orderStatus}
+                            onchange={() => fetchOrders(1)}
+                            wrapperClass="w-full sm:w-auto"
+                        >
+                            <option value="">Semua Status Order</option>
+                            {#each filterOptions.order_statuses || [] as st}
+                                <option value={st}>{st}</option>
+                            {/each}
+                        </Select>
+
+                        <Select
+                            bind:value={surveyStatus}
+                            onchange={() => fetchOrders(1)}
+                            wrapperClass="w-full sm:w-auto"
+                        >
+                            <option value="">Semua Status Survei</option>
+                            {#each filterOptions.survey_statuses || [] as st}
+                                <option value={st}>{st}</option>
+                            {/each}
+                        </Select>
+
+                        <input
+                            type="date"
+                            bind:value={dateFrom}
+                            onchange={() => fetchOrders(1)}
+                            title="Tanggal Dari"
+                            class="h-9 w-full sm:w-auto rounded-full border border-zinc-200 bg-white px-3 text-xs text-zinc-700 focus:outline-none focus:border-emerald-600"
+                        />
+
+                        <input
+                            type="date"
+                            bind:value={dateTo}
+                            onchange={() => fetchOrders(1)}
+                            title="Tanggal Sampai"
+                            class="h-9 w-full sm:w-auto rounded-full border border-zinc-200 bg-white px-3 text-xs text-zinc-700 focus:outline-none focus:border-emerald-600"
+                        />
+
+                        {#if q || branchId || orderStatus || surveyStatus || dateFrom || dateTo}
+                            <Button variant="outline" size="sm" class="col-span-2 sm:col-span-1" onclick={resetFilters}>Reset</Button>
+                        {/if}
+                    </div>
                 </div>
-                <div class="flex items-center gap-2">
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={pagination.current_page <= 1 || loading}
-                        onclick={() => fetchOrders(pagination.current_page - 1)}
-                    >
-                        Sebelumnya
-                    </Button>
-                    <span class="px-2 text-zinc-700 font-medium">
-                        Hal {pagination.current_page} / {pagination.last_page}
+            {/snippet}
+
+            {#snippet mobileRow(item)}
+                <div class="space-y-2.5">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <div class="text-xs font-bold text-emerald-700">{item.order_number}</div>
+                            <div class="text-sm font-semibold text-zinc-900 mt-0.5">{item.customer_name}</div>
+                            <div class="text-[11px] font-mono text-zinc-500">NIK: {item.nik_masked}</div>
+                        </div>
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold border {statusBadgeClass(item.order_status)}">
+                            {item.order_status}
+                        </span>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2 text-xs pt-1">
+                        <div>
+                            <div class="text-[10px] text-zinc-400">Nominal</div>
+                            <div class="font-semibold text-zinc-800">{formatRupiah(item.submission_amount)}</div>
+                        </div>
+                        <div>
+                            <div class="text-[10px] text-zinc-400">Cabang</div>
+                            <div class="font-medium text-zinc-700">{item.branch_name}</div>
+                        </div>
+                        <div>
+                            <div class="text-[10px] text-zinc-400">Surveyor</div>
+                            <div class="text-zinc-700">{item.surveyor_name}</div>
+                        </div>
+                        <div>
+                            <div class="text-[10px] text-zinc-400">Status Survei</div>
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border {statusBadgeClass(item.survey_status)}">
+                                {item.survey_status}
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between pt-2 border-t border-zinc-100 text-[11px] text-zinc-400">
+                        <span>{formatDate(item.submission_date)}</span>
+                        <span class="font-semibold text-emerald-700">Lihat Detail →</span>
+                    </div>
+                </div>
+            {/snippet}
+
+            {#snippet row(item)}
+                <td class="px-4 py-3.5 font-semibold text-emerald-700 hover:underline whitespace-nowrap">
+                    {item.order_number}
+                </td>
+                <td class="px-4 py-3.5 text-zinc-600 whitespace-nowrap">{formatDate(item.submission_date)}</td>
+                <td class="px-4 py-3.5 font-medium text-zinc-900">{item.customer_name}</td>
+                <td class="px-4 py-3.5 font-mono text-[11px] text-zinc-500 whitespace-nowrap">{item.nik_masked}</td>
+                <td class="px-4 py-3.5 text-zinc-600">{item.product_type}</td>
+                <td class="px-4 py-3.5 text-right font-semibold tabular-nums text-zinc-900 whitespace-nowrap">{formatRupiah(item.submission_amount)}</td>
+                <td class="px-4 py-3.5 text-zinc-600">{item.branch_name}</td>
+                <td class="px-4 py-3.5 text-zinc-600">{item.surveyor_name}</td>
+                <td class="px-4 py-3.5 whitespace-nowrap">
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold border {statusBadgeClass(item.survey_status)}">
+                        {item.survey_status}
                     </span>
+                </td>
+                <td class="px-4 py-3.5 whitespace-nowrap">
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold border {statusBadgeClass(item.order_status)}">
+                        {item.order_status}
+                    </span>
+                </td>
+                <td class="px-4 py-3.5 text-zinc-500 whitespace-nowrap">{formatDate(item.last_updated)}</td>
+                <td class="px-4 py-3.5 text-center whitespace-nowrap">
                     <Button
                         variant="outline"
                         size="sm"
-                        disabled={pagination.current_page >= pagination.last_page || loading}
-                        onclick={() => fetchOrders(pagination.current_page + 1)}
+                        onclick={(e) => {
+                            e.stopPropagation();
+                            goDetail(item.id);
+                        }}
                     >
-                        Berikutnya
+                        Detail
                     </Button>
+                </td>
+            {/snippet}
+
+            {#snippet footer()}
+                <div class="flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div>
+                        Menampilkan <span class="font-medium text-zinc-800">{pagination.from || 0}</span> -
+                        <span class="font-medium text-zinc-800">{pagination.to || 0}</span> dari
+                        <span class="font-medium text-zinc-800">{pagination.total || 0}</span> order
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={pagination.current_page <= 1 || loading}
+                            onclick={() => fetchOrders(pagination.current_page - 1)}
+                        >
+                            Sebelumnya
+                        </Button>
+                        <span class="px-2 text-zinc-700 font-medium">
+                            Hal {pagination.current_page} / {pagination.last_page}
+                        </span>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={pagination.current_page >= pagination.last_page || loading}
+                            onclick={() => fetchOrders(pagination.current_page + 1)}
+                        >
+                            Berikutnya
+                        </Button>
+                    </div>
                 </div>
-            </div>
-        </Card>
+            {/snippet}
+        </DataTable>
     </div>
 </SidebarLayout>

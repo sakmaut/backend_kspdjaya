@@ -2,10 +2,11 @@
     import { router } from "@inertiajs/svelte";
     import { untrack } from "svelte";
     import Card from "../../Components/Card.svelte";
-    import Input from "../../Components/Input.svelte";
     import Button from "../../Components/Button.svelte";
     import SidebarLayout from "../../Components/SidebarLayout.svelte";
     import Badge from "../../Components/Badge.svelte";
+    import Select from "../../Components/Select.svelte";
+    import DataTable from "../../Components/DataTable.svelte";
 
     let {
         credits,
@@ -18,6 +19,18 @@
     let status = $state(untrack(() => filters.status || "A"));
     let type = $state(untrack(() => filters.type ?? ""));
     let debounceTimer = null;
+
+    const columns = [
+        { key: "contract", label: "No. Kontrak" },
+        { key: "customer", label: "Debitur" },
+        { key: "branch", label: "Cabang" },
+        { key: "type", label: "Tipe & Tenor" },
+        { key: "principal", label: "Pokok", align: "right" },
+        { key: "installment", label: "Angsuran", align: "right" },
+        { key: "period", label: "Periode" },
+        { key: "status", label: "Status" },
+        { key: "action", label: "Aksi", align: "right" },
+    ];
 
     function applyFilters(page = 1) {
         router.get(
@@ -121,210 +134,173 @@
             </Card>
         </div>
 
-        <!-- Table Card -->
-        <Card>
-            <!-- Toolbar -->
-            <div
-                class="flex flex-col gap-3 border-b border-zinc-200 p-4 sm:flex-row sm:items-center sm:justify-between"
-            >
-                <div class="relative flex-1 sm:max-w-sm">
-                    <Input
-                        type="text"
-                        bind:value={q}
-                        oninput={onSearchInput}
-                        placeholder="Cari no. kontrak (persis)..."
-                    />
-                </div>
+        <!-- Unified DataTable -->
+        <DataTable
+            {columns}
+            items={credits.data || []}
+            emptyText="Tidak ada data credit yang ditemukan."
+            onRowClick={(row) => router.visit(`/credits/${row.id}`)}
+        >
+            {#snippet toolbar()}
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="relative flex-1 sm:max-w-sm">
+                        <input
+                            type="text"
+                            bind:value={q}
+                            oninput={onSearchInput}
+                            placeholder="Cari no. kontrak (persis)..."
+                            class="w-full h-9 rounded-full border border-zinc-200 bg-white px-4 text-xs text-zinc-800 placeholder:text-zinc-400 focus:outline-none focus:border-emerald-600"
+                        />
+                    </div>
 
-                <div class="flex flex-wrap items-center gap-2">
-                    <select
-                        bind:value={status}
-                        onchange={() => applyFilters(1)}
-                        class="h-9 rounded-md border border-zinc-200 bg-white px-3 text-sm text-zinc-700 focus:border-zinc-900 focus:outline-none"
-                    >
-                        <option value="all">Semua Status</option>
-                        <option value="A">Aktif (A)</option>
-                        <option value="D">Batal (D)</option>
-                        <option value="C">Cancel (C)</option>
-                    </select>
-
-                    <select
-                        bind:value={type}
-                        onchange={() => applyFilters(1)}
-                        class="h-9 rounded-md border border-zinc-200 bg-white px-3 text-sm text-zinc-700 focus:border-zinc-900 focus:outline-none"
-                    >
-                        <option value="">Semua Tipe</option>
-                        <option value="bulanan">Bulanan</option>
-                        <option value="musiman">Musiman</option>
-                        <option value="bunga_menurun">Bunga Menurun</option>
-                    </select>
-
-                    {#if q || (status && status !== "A") || type}
-                        <Button
-                            variant="outline"
-                            size="md"
-                            onclick={resetFilters}
+                    <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+                        <Select
+                            bind:value={status}
+                            onchange={() => applyFilters(1)}
+                            wrapperClass="w-full sm:w-auto"
                         >
-                            Reset
-                        </Button>
-                    {/if}
-                </div>
-            </div>
+                            <option value="all">Semua Status</option>
+                            <option value="A">Aktif (A)</option>
+                            <option value="D">Batal (D)</option>
+                            <option value="C">Cancel (C)</option>
+                        </Select>
 
-            <!-- Table -->
-            <div class="overflow-x-auto">
-                <table class="w-full text-left text-sm">
-                    <thead
-                        class="border-b border-zinc-200 bg-zinc-50/80 text-xs font-medium text-zinc-500"
-                    >
-                        <tr>
-                            <th class="px-4 py-3">No. Kontrak</th>
-                            <th class="px-4 py-3">Debitur</th>
-                            <th class="px-4 py-3">Cabang</th>
-                            <th class="px-4 py-3">Tipe & Tenor</th>
-                            <th class="px-4 py-3 text-right">Pokok</th>
-                            <th class="px-4 py-3 text-right">Angsuran</th>
-                            <th class="px-4 py-3">Periode</th>
-                            <th class="px-4 py-3">Status</th>
-                            <th class="px-4 py-3 text-right">Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-zinc-200">
-                        {#if credits.data.length === 0}
-                            <tr>
-                                <td
-                                    colspan="9"
-                                    class="px-4 py-12 text-center text-sm text-zinc-500"
-                                >
-                                    Tidak ada data credit yang ditemukan.
-                                </td>
-                            </tr>
-                        {:else}
-                            {#each credits.data as row (row.id)}
-                                {@const badge = statusBadge(
-                                    row.status,
-                                    row.status_rec,
-                                )}
-                                <tr
-                                    class="transition-colors hover:bg-zinc-50/70"
-                                >
-                                    <td class="px-4 py-3 align-top">
-                                        <div
-                                            class="font-medium text-zinc-950 tabular-nums"
-                                        >
-                                            {row.loan_number || "-"}
-                                        </div>
-                                        <div
-                                            class="text-xs text-zinc-500 tabular-nums"
-                                        >
-                                            {row.order_number || "-"}
-                                        </div>
-                                    </td>
-                                    <td class="px-4 py-3 align-top">
-                                        <div class="font-medium text-zinc-900">
-                                            {row.customer_name}
-                                        </div>
-                                        <div
-                                            class="text-xs text-zinc-500 tabular-nums"
-                                        >
-                                            {row.cust_code || "-"}
-                                        </div>
-                                    </td>
-                                    <td
-                                        class="px-4 py-3 align-top text-zinc-700"
-                                    >
-                                        {row.branch_name}
-                                    </td>
-                                    <td class="px-4 py-3 align-top">
-                                        <Badge
-                                            variant="default"
-                                            class="rounded-md capitalize"
-                                        >
-                                            {typeLabel(row.credit_type)}
-                                        </Badge>
-                                        <div
-                                            class="mt-1 text-xs text-zinc-500 tabular-nums"
-                                        >
-                                            {row.period ?? "-"} bln · {row.installment_count ??
-                                                "-"}x
-                                        </div>
-                                    </td>
-                                    <td
-                                        class="px-4 py-3 align-top text-right font-medium tabular-nums text-zinc-900"
-                                    >
-                                        {formatIDR(row.principal)}
-                                    </td>
-                                    <td
-                                        class="px-4 py-3 align-top text-right tabular-nums text-zinc-700"
-                                    >
-                                        {formatIDR(row.installment)}
-                                    </td>
-                                    <td
-                                        class="px-4 py-3 align-top text-xs text-zinc-600 tabular-nums"
-                                    >
-                                        <div>{formatDate(row.entry_date)}</div>
-                                        <div class="text-zinc-400">
-                                            s/d {formatDate(row.end_date)}
-                                        </div>
-                                    </td>
-                                    <td class="px-4 py-3 align-top">
-                                        <Badge variant={badge.variant}>
-                                            {badge.label}
-                                        </Badge>
-                                    </td>
-                                    <td class="px-4 py-3 align-top text-right">
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            onclick={() =>
-                                                router.visit(
-                                                    `/credits/${row.id}`,
-                                                )}
-                                        >
-                                            Detail
-                                        </Button>
-                                    </td>
-                                </tr>
-                            {/each}
+                        <Select
+                            bind:value={type}
+                            onchange={() => applyFilters(1)}
+                            wrapperClass="w-full sm:w-auto"
+                        >
+                            <option value="">Semua Tipe</option>
+                            <option value="bulanan">Bulanan</option>
+                            <option value="musiman">Musiman</option>
+                            <option value="bunga_menurun">Bunga Menurun</option>
+                        </Select>
+
+                        {#if q || (status && status !== "A") || type}
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                class="col-span-2 sm:col-span-1"
+                                onclick={resetFilters}
+                            >
+                                Reset
+                            </Button>
                         {/if}
-                    </tbody>
-                </table>
-            </div>
+                    </div>
+                </div>
+            {/snippet}
 
-            <!-- Pagination Footer -->
-            <div
-                class="flex flex-col items-center justify-between gap-3 border-t border-zinc-200 px-4 py-3 text-xs text-zinc-500 sm:flex-row"
-            >
-                <div>
-                    Menampilkan
-                    <span class="font-medium text-zinc-900 tabular-nums">
-                        {credits.from ?? 0}
-                    </span>–<span
-                        class="font-medium text-zinc-900 tabular-nums"
+            {#snippet mobileRow(item)}
+                {@const badge = statusBadge(item.status, item.status_rec)}
+                <div class="space-y-2.5">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <div class="text-xs font-bold text-emerald-700 tabular-nums">{item.loan_number || "-"}</div>
+                            <div class="text-sm font-semibold text-zinc-900 mt-0.5">{item.customer_name}</div>
+                            <div class="text-[11px] text-zinc-500">{item.branch_name}</div>
+                        </div>
+                        <Badge variant={badge.variant}>{badge.label}</Badge>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 text-xs pt-1">
+                        <div>
+                            <div class="text-[10px] text-zinc-400">Pokok</div>
+                            <div class="font-semibold text-zinc-900">{formatIDR(item.principal)}</div>
+                        </div>
+                        <div>
+                            <div class="text-[10px] text-zinc-400">Angsuran</div>
+                            <div class="font-medium text-zinc-800">{formatIDR(item.installment)}</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between pt-2 border-t border-zinc-100 text-[11px] text-zinc-400">
+                        <span class="capitalize">{typeLabel(item.credit_type)} · {item.period ?? "-"} bln</span>
+                        <span class="font-semibold text-emerald-700">Lihat Detail →</span>
+                    </div>
+                </div>
+            {/snippet}
+
+            {#snippet row(item)}
+                {@const badge = statusBadge(item.status, item.status_rec)}
+                <td class="px-4 py-3.5 align-top">
+                    <div class="font-semibold text-emerald-700 tabular-nums">
+                        {item.loan_number || "-"}
+                    </div>
+                    <div class="text-[11px] text-zinc-500 tabular-nums">
+                        {item.order_number || "-"}
+                    </div>
+                </td>
+                <td class="px-4 py-3.5 align-top">
+                    <div class="font-medium text-zinc-900">
+                        {item.customer_name}
+                    </div>
+                    <div class="text-[11px] text-zinc-500 tabular-nums">
+                        {item.cust_code || "-"}
+                    </div>
+                </td>
+                <td class="px-4 py-3.5 align-top text-zinc-700">
+                    {item.branch_name}
+                </td>
+                <td class="px-4 py-3.5 align-top">
+                    <Badge variant="default" class="rounded-md capitalize">
+                        {typeLabel(item.credit_type)}
+                    </Badge>
+                    <div class="mt-1 text-[11px] text-zinc-500 tabular-nums">
+                        {item.period ?? "-"} bln · {item.installment_count ?? "-"}x
+                    </div>
+                </td>
+                <td class="px-4 py-3.5 align-top text-right font-semibold tabular-nums text-zinc-900">
+                    {formatIDR(item.principal)}
+                </td>
+                <td class="px-4 py-3.5 align-top text-right tabular-nums text-zinc-700">
+                    {formatIDR(item.installment)}
+                </td>
+                <td class="px-4 py-3.5 align-top text-[11px] text-zinc-600 tabular-nums">
+                    <div>{formatDate(item.entry_date)}</div>
+                    <div class="text-zinc-400">s/d {formatDate(item.end_date)}</div>
+                </td>
+                <td class="px-4 py-3.5 align-top">
+                    <Badge variant={badge.variant}>
+                        {badge.label}
+                    </Badge>
+                </td>
+                <td class="px-4 py-3.5 align-top text-right">
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onclick={(e) => {
+                            e.stopPropagation();
+                            router.visit(`/credits/${item.id}`);
+                        }}
                     >
-                        {credits.to ?? 0}
-                    </span>
-                    dari
-                    <span class="font-medium text-zinc-900 tabular-nums">
-                        {credits.total ?? 0}
-                    </span>
-                    data
-                </div>
+                        Detail
+                    </Button>
+                </td>
+            {/snippet}
 
-                <div class="flex flex-wrap items-center gap-1">
-                    {#each credits.links as link}
-                        <Button
-                            variant={link.active ? "default" : "outline"}
-                            size="sm"
-                            disabled={!link.url}
-                            onclick={() => goToUrl(link.url)}
-                            class="min-w-8"
-                        >
-                            {@html link.label}
-                        </Button>
-                    {/each}
+            {#snippet footer()}
+                <div class="flex flex-col items-center justify-between gap-3 sm:flex-row">
+                    <div>
+                        Menampilkan
+                        <span class="font-medium text-zinc-900 tabular-nums">{credits.from ?? 0}</span>–<span class="font-medium text-zinc-900 tabular-nums">{credits.to ?? 0}</span>
+                        dari
+                        <span class="font-medium text-zinc-900 tabular-nums">{credits.total ?? 0}</span>
+                        data
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-1">
+                        {#each credits.links as link}
+                            <Button
+                                variant={link.active ? "default" : "outline"}
+                                size="sm"
+                                disabled={!link.url}
+                                onclick={() => goToUrl(link.url)}
+                                class="min-w-8"
+                            >
+                                {@html link.label}
+                            </Button>
+                        {/each}
+                    </div>
                 </div>
-            </div>
-        </Card>
+            {/snippet}
+        </DataTable>
     </div>
 </SidebarLayout>
