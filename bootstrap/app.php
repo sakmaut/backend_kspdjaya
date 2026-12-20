@@ -27,7 +27,18 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(function (Request $request, Throwable $e): bool {
-            return $request->expectsJson() || (!$request->is('/') && !$request->is('credits*'));
+            if ($request->header('X-Inertia')) {
+                return false;
+            }
+
+            return $request->expectsJson() || (
+                !$request->is('/') &&
+                !$request->is('login') &&
+                !$request->is('dashboard*') &&
+                !$request->is('credits*') &&
+                !$request->is('web/*') &&
+                !$request->is('monitoring/*')
+            );
         });
 
         $exceptions->render(function (MethodNotAllowedHttpException $e, Request $request) {

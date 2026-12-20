@@ -25,6 +25,7 @@ class MasterProductController extends Controller
         return Inertia::render('MasterProduct/Index', [
             'products' => $products,
             'productOptions' => MasterProductService::PRODUCTS,
+            'feeComponents' => $this->service->getFeeComponents(),
             'filters' => [
                 'q' => $q,
                 'status' => $status,
@@ -77,6 +78,9 @@ class MasterProductController extends Controller
             'ranges.*.schemes.*.period' => ['nullable', 'integer', 'min:0'],
             'ranges.*.schemes.*.tenor_input' => ['required', 'integer', 'min:1'],
             'ranges.*.schemes.*.bunga' => ['required', 'numeric', 'min:0'],
+            'ranges.*.schemes.*.fees' => ['nullable', 'array'],
+            'ranges.*.schemes.*.fees.*.fee_component_id' => ['required', 'string', 'exists:ms_fee_components,id'],
+            'ranges.*.schemes.*.fees.*.nominal' => ['required', 'numeric', 'min:0'],
         ]);
     }
 }

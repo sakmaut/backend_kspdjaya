@@ -2,8 +2,10 @@
 
 namespace App\Http\WEB\MasterProduct;
 
+use App\Http\Master\MsFeeComponents\M_MsFeeComponents;
 use App\Http\Master\MsRateRanges\M_MsRateRanges;
 use App\Http\Master\MsRateRanges\R_MsRateRanges;
+use App\Http\Master\MsRateSchemeFees\M_MsRateSchemeFees;
 use App\Http\Master\MsRateSchemes\M_MsRateSchemes;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -13,13 +15,31 @@ use Illuminate\Validation\ValidationException;
 
 class MasterProductService
 {
-    public const CACHE_KEY_LIST = 'master_product:list:v2';
+    public const CACHE_KEY_LIST = 'master_product:list:v3';
+    public const CACHE_KEY_FEE_COMPONENTS = 'master_product:fee_components:v1';
 
     public const PRODUCTS = ['BULANAN', 'MUSIMAN', 'BUNGA_MENURUN'];
 
     public function __construct(
         protected R_MsRateRanges $rateRangeRepository
     ) {}
+
+    public function getFeeComponents(): array
+    {
+        return Cache::remember(self::CACHE_KEY_FEE_COMPONENTS, 1800, function () {
+            return M_MsFeeComponents::query()
+                ->select(['id', 'kode', 'nama'])
+                ->orderBy('kode')
+                ->get()
+                ->map(fn ($c) => [
+                    'id' => $c->id,
+                    'kode' => $c->kode,
+                    'nama' => $c->nama,
+                ])
+                ->values()
+                ->all();
+        });
+    }
 
     public function listProducts(?string $search = null, ?string $status = null): array
     {
@@ -31,19 +51,27 @@ class MasterProductService
                         ->select(['id', 'ms_rate_range_id', 'tenor', 'period', 'bunga', 'is_active'])
                         ->orderBy('period')
                         ->orderBy('tenor'),
+                    'schemes.fees:id,ms_rate_scheme_id,fee_component_id,nominal',
+                    'schemes.fees.component:id,kode,nama',
                 ])
                 ->orderBy('kategori')
                 ->orderBy('min_nominal')
                 ->get();
 
-            return $ranges->groupBy(fn ($r) => strtoupper(trim((string) $r->kategori)))
-                ->map(function ($group, $kategori) {
+            $grouped = $ranges->groupBy(fn ($r) => strtoupper(trim((string) $r->kategori)));
+            $allKategories = collect(self::PRODUCTS)
+                ->merge($grouped->keys())
+                ->unique()
+                ->values();
+
+            return $allKategories
+                ->map(function ($kategori) use ($grouped) {
+                    $group = $grouped->get($kategori, collect());
                     $mappedRanges = $group->map(function (M_MsRateRanges $range) use ($kategori) {
                         $schemes = $range->schemes->map(function (M_MsRateSchemes $s) use ($kategori) {
                             $tenorDb = (int) $s->tenor;
                             $period = (int) ($s->period ?? 0);
 
-                            // Restore original user-facing tenor_input for display/edit (prevents double calculation)
                             if ($kategori === 'MUSIMAN') {
                                 $effectivePeriod = max(1, $period);
                                 $tenorInput = $tenorDb * $effectivePeriod;
@@ -55,6 +83,13 @@ class MasterProductService
                                 $tenorInput = $tenorDb;
                             }
 
+                            $fees = $s->fees->map(fn ($f) => [
+                                'fee_component_id' => $f->fee_component_id,
+                                'kode' => $f->component?->kode ?? '-',
+                                'nama' => $f->component?->nama ?? '-',
+                                'nominal' => (float) $f->nominal,
+                            ])->values()->all();
+
                             return [
                                 'id' => $s->id,
                                 'period' => $effectivePeriod,
@@ -62,6 +97,8 @@ class MasterProductService
                                 'tenor_db' => $tenorDb,
                                 'bunga' => (float) $s->bunga,
                                 'is_active' => (bool) $s->is_active,
+                                'fees' => $fees,
+                                'total_admin' => (float) collect($fees)->sum('nominal'),
                             ];
                         })->values()->all();
 
@@ -116,19 +153,28 @@ class MasterProductService
                 : null;
 
             if ($targetForCleanup !== null) {
-                $existingIds = M_MsRateRanges::query()
+                $existingRangeIds = M_MsRateRanges::query()
                     ->whereRaw('UPPER(kategori) = ?', [$targetForCleanup])
                     ->pluck('id')
                     ->all();
 
-                if (!empty($existingIds)) {
-                    M_MsRateSchemes::query()->whereIn('ms_rate_range_id', $existingIds)->delete();
-                    M_MsRateRanges::query()->whereIn('id', $existingIds)->delete();
+                if (!empty($existingRangeIds)) {
+                    $existingSchemeIds = M_MsRateSchemes::query()
+                        ->whereIn('ms_rate_range_id', $existingRangeIds)
+                        ->pluck('id')
+                        ->all();
+
+                    if (!empty($existingSchemeIds)) {
+                        M_MsRateSchemeFees::query()->whereIn('ms_rate_scheme_id', $existingSchemeIds)->delete();
+                        M_MsRateSchemes::query()->whereIn('id', $existingSchemeIds)->delete();
+                    }
+                    M_MsRateRanges::query()->whereIn('id', $existingRangeIds)->delete();
                 }
             }
 
             $rangeInserts = [];
             $schemeInserts = [];
+            $feeInserts = [];
 
             foreach ($ranges as $r) {
                 $rangeId = Str::uuid()->toString();
@@ -147,7 +193,6 @@ class MasterProductService
                 foreach ($r['schemes'] as $s) {
                     $tenorInput = (int) $s['tenor_input'];
 
-                    // Authoritative server-side calculation (never trust frontend calculated values)
                     if ($kategori === 'MUSIMAN') {
                         $period = (int) $s['period'];
                         $tenorDb = intdiv($tenorInput, $period);
@@ -155,19 +200,28 @@ class MasterProductService
                         $period = 0;
                         $tenorDb = $tenorInput - 1;
                     } else {
-                        // BULANAN (Reguler)
                         $period = 0;
                         $tenorDb = $tenorInput;
                     }
 
+                    $schemeId = Str::uuid()->toString();
                     $schemeInserts[] = [
-                        'id' => Str::uuid()->toString(),
+                        'id' => $schemeId,
                         'ms_rate_range_id' => $rangeId,
                         'tenor' => $tenorDb,
                         'period' => $period,
-                        'bunga' => (float) $s['bunga'],
+                        'bunga' => round((float) $s['bunga'], 6),
                         'is_active' => $isActive ? 1 : 0,
                     ];
+
+                    foreach ($s['fees'] ?? [] as $fee) {
+                        $feeInserts[] = [
+                            'id' => Str::uuid()->toString(),
+                            'ms_rate_scheme_id' => $schemeId,
+                            'fee_component_id' => (string) $fee['fee_component_id'],
+                            'nominal' => (float) ($fee['nominal'] ?? 0),
+                        ];
+                    }
                 }
             }
 
@@ -176,6 +230,9 @@ class MasterProductService
             }
             if (!empty($schemeInserts)) {
                 M_MsRateSchemes::insert($schemeInserts);
+            }
+            if (!empty($feeInserts)) {
+                M_MsRateSchemeFees::insert($feeInserts);
             }
         });
 
@@ -303,6 +360,18 @@ class MasterProductService
                     ]);
                 }
                 $seenCombos[$comboKey] = true;
+
+                // Validate no duplicate fee component in the same scheme
+                $seenFees = [];
+                foreach ($s['fees'] ?? [] as $fIdx => $fee) {
+                    $compId = (string) ($fee['fee_component_id'] ?? '');
+                    if ($compId !== '' && isset($seenFees[$compId])) {
+                        throw ValidationException::withMessages([
+                            "ranges.{$rIdx}.schemes.{$sIdx}.fees.{$fIdx}.fee_component_id" => 'Komponen biaya duplikat pada baris tenor ke-' . ($sIdx + 1) . '.',
+                        ]);
+                    }
+                    $seenFees[$compId] = true;
+                }
             }
         }
     }
