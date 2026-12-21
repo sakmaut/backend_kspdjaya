@@ -477,22 +477,18 @@ class CrAppilcationController extends Controller
         $tenor = $ekstra['tenor'] ?? null;
         $submissionValue = $ekstra['nilai_yang_diterima'] ?? null;
 
-        // Default field values
         $fields = [
-            'FORM_NUMBER'       => '',
-            'CUST_CODE'         => '',
             'ENTRY_DATE'        => now()->format('Y-m-d'),
             'SUBMISSION_VALUE'  => $submissionValue,
             'CREDIT_TYPE'       => $creditType,
             'INSTALLMENT_COUNT' => null,
-            'PERIOD'            => $ekstra['periode'] ?? null,
+            'PERIOD'            => $ekstra['period'] ?? 0,
             'INSTALLMENT_TYPE'  => $creditType,
             'TENOR'             => $tenor,
             'OPT_PERIODE'       => $ekstra['opt_periode'] ?? null,
             'VERSION'           => 1,
         ];
 
-        // Add creator fields if new record
         if (!$applicationModel) {
             $fields = array_merge($fields, [
                 'ID'           => Uuid::uuid7()->toString(),
@@ -879,6 +875,7 @@ class CrAppilcationController extends Controller
                     'ORDER_NUMBER' => $this->createAutoCode(M_CrApplication::class, 'ORDER_NUMBER', 'COR'),
                     'BRANCH' => $request->user()->branch_id,
                     'SUBMISSION_VALUE' => $check_survey_id->plafond ?? 0,
+                    'PERIOD' => $fee->period ?? 0,
                     'TENOR' => $check_survey_id->tenor ?? null,
                     'INSTALLMENT_TYPE' => $check_survey_id->jenis_angsuran ?? null,
                     'INSTALLMENT' => $fee->angsuran ?? 0,
