@@ -627,6 +627,7 @@ class S_Credit
 
         $branchId   = (string) $data->BRANCH;
         $branchName = $this->repository->findBranch($branchId)->NAME ?? null;
+        $customerName = strtoupper($data->cr_personal->NAME ?? '');
 
         foreach ($rules as $kode => $type) {
             $nominal = $fees[$kode] ?? 0;
@@ -640,7 +641,7 @@ class S_Credit
                 $branchName,
                 $type,
                 $nominal,
-                "{$kode} pinjaman {$loanNumber}",
+                "{$kode} pinjaman {$loanNumber} A.N {$customerName}",
                 $request->user()->id
             );
         }
