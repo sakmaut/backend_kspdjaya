@@ -14,11 +14,9 @@ class C_TrxTransaksi extends Controller
 
     public function index(Request $request)
     {
-        return ApiResponse::run(fn() => Rs_TrxTransaksi::collection(
-            $this->services->getAll(
-                $request->only(['Type', 'StartDate', 'EndDate'])
-                    + ['BranchId' => $request->user()->branch_id]
-            )
+        return ApiResponse::run(fn() => $this->services->getAll(
+            $request->only(['Type', 'StartDate', 'EndDate'])
+                + ['BranchId' => $request->user()->branch_id]
         ));
     }
 

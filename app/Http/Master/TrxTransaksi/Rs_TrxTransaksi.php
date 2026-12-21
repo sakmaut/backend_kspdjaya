@@ -11,6 +11,7 @@ class Rs_TrxTransaksi extends JsonResource
     {
         return [
             'Id'          => $this->id,
+            'BranchId'    => $this->branch_id,
             'BranchName'  => $this->branch_name,
             'NoTransaksi' => $this->no_transaksi,
             'Type'        => $this->type,

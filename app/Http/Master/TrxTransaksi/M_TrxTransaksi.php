@@ -5,6 +5,7 @@ namespace App\Http\Master\TrxTransaksi;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
 use App\Models\User;
+use App\Http\Master\TrxSaldo\M_TrxSaldo;
 
 class M_TrxTransaksi extends Model
 {
@@ -39,5 +40,10 @@ class M_TrxTransaksi extends Model
     public function user()
     {
         return $this->belongsTo(User::class, 'created_by', 'id');
+    }
+
+    public function saldo()
+    {
+        return $this->hasOne(M_TrxSaldo::class, 'branch_id', 'branch_id');
     }
 }

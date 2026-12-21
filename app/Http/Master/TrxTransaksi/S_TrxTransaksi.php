@@ -18,7 +18,13 @@ class S_TrxTransaksi
 
     public function getAll(array $filter = [])
     {
-        return $this->repository->getAll($filter);
+        $branchId = $filter['BranchId'] ?? null;
+        $saldo    = $branchId ? $this->saldoRepository->findByBranchId($branchId) : null;
+
+        return [
+            'Saldo'     => $saldo ? new Rs_TrxSaldo($saldo) : null,
+            'Transaksi' => Rs_TrxTransaksi::collection($this->repository->getAll($filter)),
+        ];
     }
 
     public function findById(string $id)
@@ -65,12 +71,6 @@ class S_TrxTransaksi
             }
 
             $current = (string) $saldo->balance;
-
-            // if ($type === 'OUT' && bccomp($current, $value, 2) < 0) {
-            //     throw ValidationException::withMessages([
-            //         'Value' => 'Saldo tidak mencukupi.',
-            //     ]);
-            // }
 
             $newBalance = $type === 'IN'
                 ? bcadd($current, $value, 2)
