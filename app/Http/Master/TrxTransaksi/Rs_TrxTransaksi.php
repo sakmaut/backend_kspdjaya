@@ -1,0 +1,23 @@
+<?php
+
+namespace App\Http\Master\TrxTransaksi;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+class Rs_TrxTransaksi extends JsonResource
+{
+    public function toArray(Request $request): array
+    {
+        return [
+            'Id'          => $this->id,
+            'BranchId'    => $this->branch_id,
+            'NoTransaksi' => $this->no_transaksi,
+            'Type'        => $this->type,
+            'Value'       => (float) $this->value,
+            'Descr'       => $this->descr,
+            'CreatedBy'   => $this->created_by,
+            'CreatedAt'   => $this->created_at,
+        ];
+    }
+}

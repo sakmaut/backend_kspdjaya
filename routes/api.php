@@ -41,6 +41,7 @@ use App\Http\Credit\Credit\C_Credit;
 use App\Http\Credit\Tagihan\Controller\C_Tagihan;
 use App\Http\Credit\TagihanDocument\Controller\C_TagihanDocument;
 use App\Http\Master\MsRateRanges\C_MsRateRanges;
+use App\Http\Master\TrxTransaksi\C_TrxTransaksi;
 use App\Http\PaymentV2\BungaMenurun\C_BungaMenurunV2;
 use App\Http\PaymentV2\Payment\C_PaymentV2;
 use App\Http\PaymentV2\Pelunasan\C_PelunasanV2;
@@ -278,6 +279,7 @@ Route::middleware(['auth:sanctum', 'time.access'])->group(function () {
     //Master
     Route::resource('ms_product', C_MsRateRanges::class);
     Route::post('import_ms_product', [C_MsRateRanges::class, 'import']);
+    Route::resource('trx-transaction', C_TrxTransaksi::class);
 });
 
 
