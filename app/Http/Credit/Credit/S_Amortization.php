@@ -7,12 +7,12 @@ use Exception;
 
 class S_Amortization
 {
-    private const LEGACY_MUSIMAN_PERIOD_MAP = [
-        3 => 1,
-        6 => 1,
-        12 => 2,
-        18 => 3,
-    ];
+    // private const LEGACY_MUSIMAN_PERIOD_MAP = [
+    //     3 => 1,
+    //     6 => 1,
+    //     12 => 2,
+    //     18 => 3,
+    // ];
 
     public function generate(string $installmentType, string $startDate, object $data): array
     {
@@ -70,9 +70,10 @@ class S_Amortization
 
         $tenorMonths = (int) ceil($data->TENOR);
         $period = (int) ($data->PERIOD ?? $data->OPT_PERIODE ?? 0);
-        if ($period <= 0) {
-            $period = self::LEGACY_MUSIMAN_PERIOD_MAP[$tenorMonths] ?? 0;
-        }
+        
+        // if ($period <= 0) {
+        //     $period = self::LEGACY_MUSIMAN_PERIOD_MAP[$tenorMonths] ?? 0;
+        // }
 
         if ($period <= 0 || $tenorMonths <= 0) {
             throw new Exception("Data ada yang kurang lengkap", 404);
