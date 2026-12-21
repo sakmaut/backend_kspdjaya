@@ -90,6 +90,53 @@ class R_MsRateRanges
             ->get();
     }
 
+    public function findFeeByKode(string $kategori, float $nominal, int $tenor, string|array $kode)
+    {
+        $kodes = (array) $kode;
+
+        return $this->model->query()
+            ->select($this->columns)
+            ->where('is_active', true)
+            ->where('kategori', $kategori)
+            ->where('min_nominal', '<=', $nominal)
+            ->where(fn($q) => $q
+                ->whereNull('max_nominal')
+                ->orWhere('max_nominal', '>=', $nominal))
+            ->whereHas('schemes', fn($q) => $q
+                ->where('is_active', true)
+                ->where('tenor', $tenor)
+                ->whereHas('fees.component', fn($q) => $q->whereIn('kode', $kodes)))
+            ->with([
+                'schemes' => fn($q) => $q
+                    ->select('id', 'ms_rate_range_id', 'tenor', 'period', 'bunga', 'is_active')
+                    ->where('is_active', true)
+                    ->where('tenor', $tenor)
+                    ->with([
+                        'fees' => fn($q) => $q
+                            ->select('id', 'ms_rate_scheme_id', 'fee_component_id', 'nominal')
+                            ->whereHas('component', fn($q) => $q->whereIn('kode', $kodes))
+                            ->with('component:id,kode,nama'),
+                    ]),
+            ])
+            ->orderBy('min_nominal')
+            ->get();
+    }
+
+    public function findFeeNominals(string $kategori, float $nominal, int $tenor, array $kodes): array
+    {
+        $scheme = $this->findFeeByKode($kategori, $nominal, $tenor, $kodes)
+            ->first()?->schemes->first();
+
+        if (!$scheme) {
+            return [];
+        }
+
+        return $scheme->fees
+            ->filter(fn($fee) => $fee->component !== null)
+            ->mapWithKeys(fn($fee) => [$fee->component->kode => (float) $fee->nominal])
+            ->all();
+    }
+
     public function firstOrCreate(array $attributes, array $values = [])
     {
         return $this->model->query()->firstOrCreate($attributes, $values);

@@ -49,14 +49,27 @@ class S_TrxTransaksi
             ]);
         }
 
-        $userId     = $user->id;
-        $branchId   = $user->branch?->ID ?? $user->branch_id;
-        $branchName =  $user->branch?->NAME?? null;
+        return $this->post(
+            (string) ($user->branch?->ID ?? $user->branch_id),
+            $user->branch?->NAME ?? null,
+            $data['Type'],
+            $data['Value'],
+            $data['Descr'] ?? null,
+            $user->id
+        );
+    }
 
-        return DB::transaction(function () use ($data, $userId, $branchId, $branchName) {
+    public function post(
+        string $branchId,
+        ?string $branchName,
+        string $type,
+        string|float|int $value,
+        ?string $descr,
+        string|int $userId
+    ): array {
+        return DB::transaction(function () use ($branchId, $branchName, $type, $value, $descr, $userId) {
             $now   = Carbon::now('Asia/Jakarta');
-            $value = (string) $data['Value'];
-            $type  = $data['Type'];
+            $value = (string) $value;
 
             $saldo = $this->saldoRepository->findByBranchId($branchId, true);
 
@@ -89,7 +102,7 @@ class S_TrxTransaksi
                 'no_transaksi' => $this->generateNo($now),
                 'type'         => $type,
                 'value'        => $value,
-                'descr'        => $data['Descr'] ?? null,
+                'descr'        => $descr,
                 'created_by'   => $userId,
                 'created_at'   => $now,
             ]);
@@ -103,6 +116,6 @@ class S_TrxTransaksi
 
     private function generateNo(Carbon $now): string
     {
-        return 'TRX-' . $now->format('Ymd') . '-' . strtoupper(Str::random(4));
+        return 'TRX-' . $now->format('YmdHis') . '-' . strtoupper(Str::random(4));
     }
 }

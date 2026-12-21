@@ -4,6 +4,10 @@ namespace App\Http\Credit\Credit;
 
 use App\Http\Controllers\API\LocationStatus;
 use App\Http\Controllers\API\Service\OrderValidationService;
+use App\Http\Credit\Credit\R_Credit;
+use App\Http\Credit\Credit\S_Amortization;
+use App\Http\Master\MsRateRanges\R_MsRateRanges;
+use App\Http\Master\TrxTransaksi\S_TrxTransaksi;
 use App\Http\Resources\R_CreditCancelLog;
 use App\Models\M_CrApplication;
 use App\Models\M_Credit;
@@ -16,11 +20,25 @@ use Ramsey\Uuid\Uuid;
 
 class S_Credit
 {
+    private const SALDO_FEES = [
+        'bulanan' => [
+            'PROMO_FEE' => 'IN',
+        ],
+        'musiman' => [
+            'PROMO_FEE' => 'IN',
+        ],
+        'bunga_menurun' => [
+            'ADMIN_PROSES'    => 'IN'
+        ],
+    ];
+
     public function __construct(
         protected R_Credit $repository,
         protected S_Amortization $amortization,
         protected LocationStatus $locationStatus,
-        protected OrderValidationService $validationService
+        protected OrderValidationService $validationService,
+        protected S_TrxTransaksi $trxTransaksi,
+        protected R_MsRateRanges $rateRanges
     ) {}
 
     public function handlePk(Request $request): array
@@ -252,6 +270,8 @@ class S_Credit
         if ($data->INSTALLMENT_TYPE === 'bunga_menurun') {
             $this->createBungaMenurunAutoPayment($request, $data, $crPersonal, $loanNumber);
         }
+
+        $this->postFeesToSaldo($request, $data, $loanNumber);
     }
 
     private function insertCredit(
@@ -583,6 +603,47 @@ class S_Credit
             'AUTH_BY' => $request->user()->fullname ?? '',
             'AUTH_DATE' => now(),
         ], $interestFee, $processFee);
+    }
+
+    private function postFeesToSaldo(Request $request, M_CrApplication $data, string $loanNumber): void
+    {
+        $kategori = strtolower((string) $data->INSTALLMENT_TYPE);
+        $rules    = self::SALDO_FEES[$kategori] ?? [];
+
+        if (empty($rules)) {
+            return;
+        }
+
+        $fees = $this->rateRanges->findFeeNominals(
+            $kategori,
+            (float) ($data->SUBMISSION_VALUE ?? 0),
+            (int) ($data->TENOR ?? 0),
+            array_keys($rules)
+        );
+
+        if (empty($fees)) {
+            return;
+        }
+
+        $branchId   = (string) $data->BRANCH;
+        $branchName = $this->repository->findBranch($branchId)->NAME ?? null;
+
+        foreach ($rules as $kode => $type) {
+            $nominal = $fees[$kode] ?? 0;
+
+            if ($nominal <= 0) {
+                continue;
+            }
+
+            $this->trxTransaksi->post(
+                $branchId,
+                $branchName,
+                $type,
+                $nominal,
+                "{$kode} pinjaman {$loanNumber}",
+                $request->user()->id
+            );
+        }
     }
 
     private function handleRevisi(Request $request, string $orderNumber): array
