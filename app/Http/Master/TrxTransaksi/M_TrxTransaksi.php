@@ -4,6 +4,7 @@ namespace App\Http\Master\TrxTransaksi;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Str;
+use App\Models\User;
 
 class M_TrxTransaksi extends Model
 {
@@ -11,6 +12,7 @@ class M_TrxTransaksi extends Model
     protected $fillable = [
         'id',
         'branch_id',
+        'branch_name',
         'no_transaksi',
         'type',
         'value',
@@ -32,5 +34,10 @@ class M_TrxTransaksi extends Model
                 $model->setAttribute($model->getKeyName(), Str::uuid()->toString());
             }
         });
+    }
+
+    public function user()
+    {
+        return $this->belongsTo(User::class, 'created_by', 'id');
     }
 }

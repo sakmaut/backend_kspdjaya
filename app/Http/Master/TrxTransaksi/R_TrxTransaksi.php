@@ -11,6 +11,7 @@ class R_TrxTransaksi
     protected array $columns = [
         'id',
         'branch_id',
+        'branch_name',
         'no_transaksi',
         'type',
         'value',
@@ -23,6 +24,7 @@ class R_TrxTransaksi
     {
         return $this->model->query()
             ->select($this->columns)
+            ->with('user:id,fullname')
             ->when($filter['BranchId'] ?? null, fn($q, $v) => $q->where('branch_id', $v))
             ->when($filter['Type'] ?? null, fn($q, $v) => $q->where('type', strtoupper($v)))
             ->when($filter['StartDate'] ?? null, fn($q, $v) => $q->whereDate('created_at', '>=', $v))

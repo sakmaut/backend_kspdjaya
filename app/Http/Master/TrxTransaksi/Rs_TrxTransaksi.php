@@ -11,12 +11,12 @@ class Rs_TrxTransaksi extends JsonResource
     {
         return [
             'Id'          => $this->id,
-            'BranchId'    => $this->branch_id,
+            'BranchName'  => $this->branch_name,
             'NoTransaksi' => $this->no_transaksi,
             'Type'        => $this->type,
             'Value'       => (float) $this->value,
             'Descr'       => $this->descr,
-            'CreatedBy'   => $this->created_by,
+            'CreatedBy'   => $this->user?->fullname ?? $this->created_by,
             'CreatedAt'   => $this->created_at,
         ];
     }

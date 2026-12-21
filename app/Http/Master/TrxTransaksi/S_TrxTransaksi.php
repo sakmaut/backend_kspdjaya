@@ -85,6 +85,7 @@ class S_TrxTransaksi
 
             $trx = $this->repository->store([
                 'branch_id'    => $branchId,
+                'branch_name'  => $branchName,
                 'no_transaksi' => $this->generateNo($now),
                 'type'         => $type,
                 'value'        => $value,
