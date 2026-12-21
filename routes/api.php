@@ -83,6 +83,8 @@ Route::middleware(['auth:sanctum', 'time.access'])->group(function () {
     Route::get('fpk_ho', [CrAppilcationController::class, 'showHo']);
     Route::resource('menu', MasterMenuController::class);
     Route::get('menu-sub-list', [MasterMenuController::class, 'menuSubList']);
+    Route::get('find-menu-by-id/{menuId}', [MasterMenuController::class, 'FindMenuById']);
+    Route::post('update-status-menu-by-id', [MasterMenuController::class, 'UpdateStatusMenuById']);
     Route::resource('user_access_menu', UserAccessMenuController::class);
 
     // Route::resource('cr_application', CrAppilcationController::class)->only(['index']);

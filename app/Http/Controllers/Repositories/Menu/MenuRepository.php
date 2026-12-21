@@ -2,12 +2,10 @@
 
 namespace App\Http\Controllers\Repositories\Menu;
 
-use App\Http\Controllers\Controller;
 use App\Models\M_MasterMenu;
 use App\Models\M_MasterUserAccessMenu;
 use Carbon\Carbon;
 use Exception;
-use Illuminate\Http\Request;
 
 class MenuRepository implements MenuRepositoryInterface
 {
@@ -19,6 +17,11 @@ class MenuRepository implements MenuRepositoryInterface
     {
         $this->menuEntity = $menuEntity;
         $this->accessMenuEntity = $accessMenuEntity;
+    }
+
+    function findMenuById(string $menu_id)
+    {
+        return $this->menuEntity::where('id', $menu_id)->first();
     }
 
     function getListActiveMenu()
@@ -281,5 +284,22 @@ class MenuRepository implements MenuRepositoryInterface
             }
         }
         return false;
+    }
+
+    function updateStatus($request, string $menuId, string $status)
+    {
+        $menu = $this->findMenuById($menuId);
+
+        if (!$menu) {
+            throw new Exception("Menu Id Not Found", 404);
+        }
+
+        $menu->update([
+            'status'     => strtolower($status),
+            'updated_by' => $request->user()->id ?? '',
+            'updated_at' => Carbon::now('Asia/Jakarta'),
+        ]);
+
+        return $menu->fresh();
     }
 }
