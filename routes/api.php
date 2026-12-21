@@ -49,6 +49,12 @@ use App\Http\Report\StrukturCredit\C_StrukturCredit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
+// Root API Status
+Route::get('/', fn () => response()->json([
+    'status' => 'ok',
+    'service' => config('app.name'),
+]));
+
 //Login Authenticate
 Route::post('auth/login', [AuthController::class, 'login'])->middleware(['time.access'])->name('login');
 Route::get('auth/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
