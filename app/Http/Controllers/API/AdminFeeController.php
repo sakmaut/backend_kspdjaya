@@ -170,18 +170,18 @@ class AdminFeeController extends Controller
             return $this->hasilKosong($dbBunga, $total);
         }
 
-        $tenorXperiod = $tenor / $period;
         $flatPure = max(0.0, $dbBunga - 10);
-        $pmtUnit = (1 + ($flatPure / 100) * ($tenorXperiod / 12)) / $tenorXperiod;
-        $effRate = round(FinanceHelper::rate($tenorXperiod, -$pmtUnit, 1) * 100 * 12, 1);
+        $pmtUnit = (1 + ($flatPure / 100) * ($tenor / 12)) / $tenor;
+        $effRate = round(FinanceHelper::rate($tenor, -$pmtUnit, 1) * 100 * 12, 1);
 
         $pokok = $plafond + $total;
         $rate = $period > 1 ? $dbBunga : $effRate;
-        $bungaTenor = $rate * ($tenorXperiod / 12);
+        $bungaTenor = $rate * ($tenor / 12);
         $angsuran = ceil(($pokok * (1 + $bungaTenor / 100)) / $period / 1000) * 1000;
+        $tenorXperiod = $tenor/$period;
 
         return [
-            'tenor'  => $tenorXperiod,
+            'tenor'  => $tenor,
             'period' => $period,
             'label'  => "{$tenorXperiod} X {$period} Bulan",
         ] + $this->hasilAkhir($period, $angsuran, $pokok, $total);
