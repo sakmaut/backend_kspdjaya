@@ -521,9 +521,9 @@ class CrAppilcationController extends Controller
             'INTEREST_FEE'             => $feeData['bunga_fee']     ?? 0,
             'PROCCESS_FEE'             => $feeData['proses_fee']    ?? 0,
             'POKOK_PEMBAYARAN'         => ($feeData['total'] ?? 0) + ($submissionValue ?? 0),
+            'PERIOD'                   => $feeData['period']        ?? 0,
         ]);
 
-        // Optional extras (added only if available)
         $optionalFields = [
             'CADANGAN'                 => 'cadangan',
             'PAYMENT_WAY'              => 'cara_pembayaran',
