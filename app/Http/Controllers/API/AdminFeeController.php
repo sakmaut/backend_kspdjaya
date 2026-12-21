@@ -178,11 +178,12 @@ class AdminFeeController extends Controller
         $rate = $period > 1 ? $dbBunga : $effRate;
         $bungaTenor = $rate * ($tenor / 12);
         $angsuran = ceil(($pokok * (1 + $bungaTenor / 100)) / $period / 1000) * 1000;
+        $tenorXperiod = $tenor/$period;
 
         return [
             'tenor'  => $tenor,
             'period' => $period,
-            'label'  => "{$period} X {$tenor} Bulan",
+            'label'  => "{$tenorXperiod} X {$period} Bulan",
         ] + $this->hasilAkhir($period, $angsuran, $pokok, $total);
     }
 
