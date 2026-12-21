@@ -66,11 +66,11 @@ class S_TrxTransaksi
 
             $current = (string) $saldo->balance;
 
-            if ($type === 'OUT' && bccomp($current, $value, 2) < 0) {
-                throw ValidationException::withMessages([
-                    'Value' => 'Saldo tidak mencukupi.',
-                ]);
-            }
+            // if ($type === 'OUT' && bccomp($current, $value, 2) < 0) {
+            //     throw ValidationException::withMessages([
+            //         'Value' => 'Saldo tidak mencukupi.',
+            //     ]);
+            // }
 
             $newBalance = $type === 'IN'
                 ? bcadd($current, $value, 2)
