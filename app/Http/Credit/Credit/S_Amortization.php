@@ -64,22 +64,76 @@ class S_Amortization
         return $schedule;
     }
 
+    // private function generateMusiman(string $setDate, object $data): array
+    // {
+    //     $this->ensureRequiredFields($data);
+
+    //     $tenorMonths = (int) ceil($data->TENOR);
+    //     $period = (int) ($data->PERIOD ?? $data->OPT_PERIODE ?? 0);
+
+    //     // if ($period <= 0) {
+    //     //     $period = self::LEGACY_MUSIMAN_PERIOD_MAP[$tenorMonths] ?? 0;
+    //     // }
+
+    //     if ($period <= 0 || $tenorMonths <= 0) {
+    //         throw new Exception("Data ada yang kurang lengkap", 404);
+    //     }
+
+    //     $monthsToAdd = (int) round($tenorMonths / $period);
+    //     $schedule = [];
+    //     $remainingBalance = $data->POKOK_PEMBAYARAN;
+    //     $angsuran = $data->INSTALLMENT;
+    //     $rate = round($data->FLAT_RATE / 100, 10);
+    //     $totalInterest = $data->TOTAL_INTEREST;
+    //     $totalInterestPaid = 0;
+    //     $startDate = new DateTime($setDate);
+
+    //     for ($i = 1; $i <= $period; $i++) {
+    //         $interest = round($remainingBalance * $rate, 2);
+
+    //         if ($i < $period) {
+    //             $principalPayment = round($angsuran - $interest, 2);
+    //         } else {
+    //             $principalPayment = round($remainingBalance, 2);
+    //             $interest = round($totalInterest - $totalInterestPaid, 2);
+    //         }
+
+    //         $totalPayment = round($principalPayment + $interest, 2);
+    //         $remainingBalance = $i === $period ? 0.00 : round($remainingBalance - $principalPayment, 2);
+    //         $totalInterestPaid += $interest;
+
+    //         $paymentDate = (clone $startDate)->modify("+{$monthsToAdd} months");
+    //         $startDate = $paymentDate;
+
+    //         $schedule[] = [
+    //             'angsuran_ke' => $i,
+    //             'tgl_angsuran' => $paymentDate->format('Y-m-d'),
+    //             'pokok' => floatval($principalPayment),
+    //             'bunga' => floatval($interest),
+    //             'total_angsuran' => floatval($totalPayment),
+    //             'baki_debet' => floatval($remainingBalance),
+    //         ];
+    //     }
+
+    //     return $schedule;
+    // }
+
     private function generateMusiman(string $setDate, object $data): array
     {
         $this->ensureRequiredFields($data);
 
         $tenorMonths = (int) ceil($data->TENOR);
-        $period = (int) ($data->PERIOD ?? $data->OPT_PERIODE ?? 0);
-        
-        // if ($period <= 0) {
-        //     $period = self::LEGACY_MUSIMAN_PERIOD_MAP[$tenorMonths] ?? 0;
-        // }
+        $period = (int) ($data->PERIOD ?? $data->OPT_PERIODE ?? 0); // bulan per angsuran
 
         if ($period <= 0 || $tenorMonths <= 0) {
             throw new Exception("Data ada yang kurang lengkap", 404);
         }
 
-        $monthsToAdd = (int) round($tenorMonths / $period);
+        $jumlahAngsuran = intdiv($tenorMonths, $period); // 3/3 = 1, 6/6 = 1, 12/6 = 2
+        if ($jumlahAngsuran <= 0) {
+            throw new Exception("Data ada yang kurang lengkap", 404);
+        }
+
         $schedule = [];
         $remainingBalance = $data->POKOK_PEMBAYARAN;
         $angsuran = $data->INSTALLMENT;
@@ -88,10 +142,10 @@ class S_Amortization
         $totalInterestPaid = 0;
         $startDate = new DateTime($setDate);
 
-        for ($i = 1; $i <= $period; $i++) {
+        for ($i = 1; $i <= $jumlahAngsuran; $i++) {
             $interest = round($remainingBalance * $rate, 2);
 
-            if ($i < $period) {
+            if ($i < $jumlahAngsuran) {
                 $principalPayment = round($angsuran - $interest, 2);
             } else {
                 $principalPayment = round($remainingBalance, 2);
@@ -99,19 +153,19 @@ class S_Amortization
             }
 
             $totalPayment = round($principalPayment + $interest, 2);
-            $remainingBalance = $i === $period ? 0.00 : round($remainingBalance - $principalPayment, 2);
+            $remainingBalance = $i === $jumlahAngsuran ? 0.00 : round($remainingBalance - $principalPayment, 2);
             $totalInterestPaid += $interest;
 
-            $paymentDate = (clone $startDate)->modify("+{$monthsToAdd} months");
+            $paymentDate = (clone $startDate)->modify("+{$period} months");
             $startDate = $paymentDate;
 
             $schedule[] = [
-                'angsuran_ke' => $i,
-                'tgl_angsuran' => $paymentDate->format('Y-m-d'),
-                'pokok' => floatval($principalPayment),
-                'bunga' => floatval($interest),
+                'angsuran_ke'    => $i,
+                'tgl_angsuran'   => $paymentDate->format('Y-m-d'),
+                'pokok'          => floatval($principalPayment),
+                'bunga'          => floatval($interest),
                 'total_angsuran' => floatval($totalPayment),
-                'baki_debet' => floatval($remainingBalance),
+                'baki_debet'     => floatval($remainingBalance),
             ];
         }
 
