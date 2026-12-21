@@ -166,25 +166,25 @@ class AdminFeeController extends Controller
 
     private function hitungMusiman(int $tenor, int $period, float $dbBunga, float $total, float $plafond): array
     {
-        if ($tenor <= 0 || $dbBunga <= 0) {
+        if ($tenor <= 0 || $period <= 0 || $dbBunga <= 0) {
             return $this->hasilKosong($dbBunga, $total);
         }
 
         $flatPure = max(0.0, $dbBunga - 10);
-        $pmtUnit = (1 + ($flatPure / 100) * ($tenor / 12)) / $tenor;
-        $effRate = round(FinanceHelper::rate($tenor, -$pmtUnit, 1) * 100 * 12, 1);
+        $pmtUnit  = (1 + ($flatPure / 100) * ($tenor / 12)) / $tenor;
+        $effRate  = round(FinanceHelper::rate($tenor, -$pmtUnit, 1) * 100 * 12, 1);
 
-        $pokok = $plafond + $total;
-        $rate = $period > 1 ? $dbBunga : $effRate;
-        $bungaTenor = $rate * ($tenor / 12);
-        $angsuran = ceil(($pokok * (1 + $bungaTenor / 100)) / $period / 1000) * 1000;
-        $tenorXperiod = $tenor/$period;
+        $pokok          = $plafond + $total;
+        $bungaTenor     = $effRate * ($tenor / 12);
+        $jumlahAngsuran = intdiv($tenor, $period);
+
+        $angsuran = ceil(round($pokok * (1 + $bungaTenor / 100) / $jumlahAngsuran, 2) / 1000) * 1000;
 
         return [
             'tenor'  => $tenor,
             'period' => $period,
-            'label'  => "{$tenorXperiod} X {$period} Bulan",
-        ] + $this->hasilAkhir($period, $angsuran, $pokok, $total);
+            'label'  => "{$jumlahAngsuran} X {$period} Bulan",
+        ] + $this->hasilAkhir($jumlahAngsuran, $angsuran, $pokok, $total);
     }
 
     private function hitungBungaMenurun(int $tenor, float $bunga, float $total, float $plafond): array
