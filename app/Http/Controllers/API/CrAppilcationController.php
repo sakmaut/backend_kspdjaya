@@ -518,6 +518,7 @@ class CrAppilcationController extends Controller
             'TOTAL_INTEREST'           => $feeData['total_bunga']   ?? 0,
             'NET_ADMIN'                => $feeData['total']         ?? 0,
             'TOTAL_ADMIN'              => $feeData['total']         ?? ($feeData['admin_fee'] ?? 0),
+            'ALL_FEE'                  => json_encode($feeData['detail_admin'] ?? []),
             'INTEREST_FEE'             => $feeData['bunga_fee']     ?? 0,
             'PROCCESS_FEE'             => $feeData['proses_fee']    ?? 0,
             'POKOK_PEMBAYARAN'         => ($feeData['total'] ?? 0) + ($submissionValue ?? 0),
