@@ -22,6 +22,7 @@ use App\Models\M_SurveyApproval;
 use App\Models\M_SurveyApprovalLog;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Ramsey\Uuid\Uuid;
 
 class R_Credit
 {
@@ -255,6 +256,26 @@ class R_Credit
         return M_Customer::create($data);
     }
 
+    // public function replaceCustomerDocuments($customerId, array $attachments): void
+    // {
+    //     M_CustomerDocument::where('CUSTOMER_ID', $customerId)->delete();
+
+    //     if (empty($attachments)) {
+    //         return;
+    //     }
+
+    //     $nowMs = round(microtime(true) * 1000);
+    //     $rows = array_map(fn ($res) => [
+    //         'CUSTOMER_ID' => $customerId,
+    //         'TYPE' => $res->TYPE,
+    //         'COUNTER_ID' => $res->COUNTER_ID,
+    //         'PATH' => $res->PATH,
+    //         'TIMESTAMP' => $nowMs,
+    //     ], $attachments);
+
+    //     M_CustomerDocument::insert($rows);
+    // }
+
     public function replaceCustomerDocuments($customerId, array $attachments): void
     {
         M_CustomerDocument::where('CUSTOMER_ID', $customerId)->delete();
@@ -263,14 +284,15 @@ class R_Credit
             return;
         }
 
-        $nowMs = round(microtime(true) * 1000);
-        $rows = array_map(fn ($res) => [
+        $nowMs = (int) round(microtime(true) * 1000);
+        $rows = array_map(fn($res) => [
+            'ID'          => Uuid::uuid7()->toString(),
             'CUSTOMER_ID' => $customerId,
-            'TYPE' => $res->TYPE,
-            'COUNTER_ID' => $res->COUNTER_ID,
-            'PATH' => $res->PATH,
-            'TIMESTAMP' => $nowMs,
-        ], $attachments);
+            'TYPE'        => $res->TYPE,
+            'COUNTER_ID'  => $res->COUNTER_ID,
+            'PATH'        => $res->PATH,
+            'TIMESTAMP'   => $nowMs,
+        ], array_values($attachments));
 
         M_CustomerDocument::insert($rows);
     }

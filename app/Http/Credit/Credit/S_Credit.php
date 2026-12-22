@@ -22,13 +22,17 @@ class S_Credit
 {
     private const SALDO_FEES = [
         'bulanan' => [
-            'PROMO_FEE' => 'IN',
+            'PROMO_FEE'   => 'IN',
+            'ADMIN_MURNI' => 'IN',
         ],
         'musiman' => [
-            'PROMO_FEE' => 'IN',
+            'PROMO_FEE'   => 'IN',
+            'ADMIN_MURNI' => 'IN',
         ],
         'bunga_menurun' => [
-            'ADMIN_PROSES'    => 'IN'
+            'ADMIN_PROSES' => 'IN',
+            'ADMIN_MURNI'  => 'IN',
+            'PROMO_FEE'    => 'IN',
         ],
     ];
 
@@ -605,7 +609,7 @@ class S_Credit
         ], $interestFee, $processFee);
     }
 
-    private function postFeesToSaldo(Request $request, M_CrApplication $data, string $loanNumber): void
+    private function postFeesToSaldo(Request $request, M_CrApplication $data, string $loanNumber)
     {
         $kategori = strtolower((string) $data->INSTALLMENT_TYPE);
         $rules    = self::SALDO_FEES[$kategori] ?? [];
