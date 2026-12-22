@@ -22,16 +22,12 @@ class S_Credit
 {
     private const SALDO_FEES = [
         'bulanan' => [
-            'PROMO_FEE'   => 'IN',
-            'ADMIN_MURNI' => 'IN',
+            'PROMO_FEE'   => 'IN'
         ],
         'musiman' => [
-            'PROMO_FEE'   => 'IN',
-            'ADMIN_MURNI' => 'IN',
+            'PROMO_FEE'   => 'IN'
         ],
         'bunga_menurun' => [
-            'ADMIN_PROSES' => 'IN',
-            'ADMIN_MURNI'  => 'IN',
             'PROMO_FEE'    => 'IN',
         ],
     ];
