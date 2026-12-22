@@ -32,18 +32,21 @@ class AdminFeeController extends Controller
                 $angsuranType = 'bunga_menurun';
             }
 
-            $range = $this->rateRanges->findTotalAdmin($angsuranType, $plafond)->first();
+            $ranges = $this->rateRanges->findTotalAdmin($angsuranType, $plafond);
 
-            if (!$range) {
+            if ($ranges->isEmpty()) {
                 return response()->json([], 200);
             }
 
-            $products = [];
-            foreach ($range->schemes as $scheme) {
-                $products[] = $this->formatSchemeResult($scheme, $angsuranType, $plafond);
-            }
+            $products = $ranges
+                ->flatMap(fn($range) => $range->schemes->map(
+                    fn($scheme) => ['range_id' => $range->id]
+                        + $this->formatSchemeResult($scheme, $angsuranType, $plafond)
+                ))
+                ->sortBy(fn($product) => (int) $product['tenor'])
+                ->values();
 
-            return response()->json($this->rangeHeader($range) + ['products' => $products], 200);
+            return response()->json($this->rangeHeader($ranges->first()) + ['products' => $products], 200);
         } catch (\Exception $e) {
             return $this->log->logError($e, $request);
         }
