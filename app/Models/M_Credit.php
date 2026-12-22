@@ -45,6 +45,7 @@ class M_Credit extends Model
         'EFF_RATE',
         'INTEREST_RATE',
         'TOTAL_ADMIN',
+        'ALL_FEE',
         'VERSION',
         'CREATED_BY',
         'CREATED_AT',

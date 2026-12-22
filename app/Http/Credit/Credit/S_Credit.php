@@ -296,6 +296,7 @@ class S_Credit
         $this->repository->createCredit([
             'ID' => $uuid,
             'LOAN_NUMBER' => $loanNumber,
+            'CUST_CODE' => $existingCustomer ? $existingCustomer->CUST_CODE : $custCode,
             'STATUS_REC' => 'AC',
             'BRANCH' => $data->BRANCH,
             'ORDER_NUMBER' => $data->ORDER_NUMBER,
@@ -321,11 +322,11 @@ class S_Credit
             'EFF_RATE' => $data->EFF_RATE ?? null,
             'INTEREST_RATE' => $data->INTEREST_RATE ?? 0,
             'TOTAL_ADMIN' => $data->TOTAL_ADMIN ?? 0,
+            'ALL_FEE' => json_encode($data->ALL_FEE ?? []),
             'PENALTY_RATE' => '5',
             'VERSION' => 1,
             'CREATED_BY' => $request->user()->id,
-            'CREATED_AT' => $now,
-            'CUST_CODE' => $existingCustomer ? $existingCustomer->CUST_CODE : $custCode,
+            'CREATED_AT' => $now
         ]);
     }
 

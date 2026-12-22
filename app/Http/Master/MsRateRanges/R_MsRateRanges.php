@@ -84,7 +84,11 @@ class R_MsRateRanges
                     ->where('is_active', true)
                     ->when($tenor, fn($q) => $q->where('tenor', $tenor))
                     ->withSum('fees as total_admin', 'nominal')
-                    ->orderBy('tenor'),
+                    ->with([
+                        'fees:id,ms_rate_scheme_id,fee_component_id,nominal',
+                        'fees.component:id,kode,nama',
+                    ])
+                    ->orderBy('tenor')
             ])
             ->orderBy('min_nominal')
             ->get();

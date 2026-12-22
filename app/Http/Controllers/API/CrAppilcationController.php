@@ -887,6 +887,7 @@ class CrAppilcationController extends Controller
                         ? ($check_survey_id->plafond ?? 0)
                         : ($fee->total ?? 0) + ($check_survey_id->plafond ?? 0),
                     'TOTAL_ADMIN' => $fee->total_admin ?? 0,
+                    'ALL_FEE' => json_encode($fee->detail_admin ?? []),
                     'VERSION' => 1,
                     'CREATE_DATE' => Carbon::now()->format('Y-m-d'),
                     'CREATE_BY' => $request->user()->id,

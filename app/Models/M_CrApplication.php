@@ -35,6 +35,7 @@ class M_CrApplication extends Model
         'POKOK_PEMBAYARAN',
         'NET_ADMIN',
         'TOTAL_ADMIN',
+        'ALL_FEE',
         'INTEREST_FEE',
         'PROCCESS_FEE',
         'CADANGAN',

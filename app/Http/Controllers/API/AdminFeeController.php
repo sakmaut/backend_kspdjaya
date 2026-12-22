@@ -139,6 +139,12 @@ class AdminFeeController extends Controller
         return [
             'tenor' => (string) ($hitung['tenor'] ?? $tenor),
             'total_admin' => $total,
+            'detail_admin' => $scheme->fees->map(fn($fee) => [
+                'fee_component_id' => $fee->fee_component_id,
+                'kode'             => $fee->component?->kode,
+                'nama'             => $fee->component?->nama,
+                'nominal'          => (float) $fee->nominal,
+            ])->values()->all(),
         ] + $hitung;
     }
 
