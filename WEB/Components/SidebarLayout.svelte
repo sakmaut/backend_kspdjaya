@@ -1,11 +1,15 @@
 <script>
-    import { router } from "@inertiajs/svelte";
+    import { inertia, page, router } from "@inertiajs/svelte";
 
     let { children, authUser = "" } = $props();
 
-    let currentAuthUser = $derived(authUser || "admin");
-    let currentPath = $state(
-        typeof window !== "undefined" ? window.location.pathname : "/",
+    let isSuperadmin = $derived(Boolean(page.props.isSuperadmin));
+    let allowedWebRoutes = $derived(page.props.allowedWebRoutes ?? []);
+    const canAccess = (routePath) => isSuperadmin || allowedWebRoutes.includes(routePath);
+
+    let currentAuthUser = $derived(authUser || page.props.authUser || "admin");
+    let currentPath = $derived(
+        (page.url || (typeof window !== "undefined" ? window.location.pathname : "/")).split("?")[0],
     );
     let isFullscreen = $state(false);
     let isSidebarOpen = $state(true);
@@ -43,6 +47,10 @@
 
     function isMasterProductsActive() {
         return currentPath.startsWith("/web/master-products");
+    }
+
+    function isUserAccessActive() {
+        return currentPath.startsWith("/web/user-access");
     }
 
     async function toggleFullscreen() {
@@ -90,6 +98,7 @@
                 <!-- Brand -->
                 <a
                     href="/"
+                    use:inertia
                     title="KSP Djaya"
                     class="flex items-center gap-2.5 {isSidebarOpen
                         ? 'px-1'
@@ -117,6 +126,7 @@
                 >
                     <a
                         href="/"
+                        use:inertia
                         title="Dashboard"
                         class="flex items-center gap-3 rounded-xl text-[13px] font-medium transition-all {isSidebarOpen
                             ? 'px-3.5 py-2.5 w-full'
@@ -143,8 +153,10 @@
                         {/if}
                     </a>
 
+                    {#if canAccess("/credits")}
                     <a
                         href="/credits"
+                        use:inertia
                         title="Credit / Pinjaman"
                         class="flex items-center gap-3 rounded-xl text-[13px] font-medium transition-all {isSidebarOpen
                             ? 'px-3.5 py-2.5 w-full'
@@ -170,9 +182,12 @@
                             <span class="truncate">Credit</span>
                         {/if}
                     </a>
+                    {/if}
 
+                    {#if canAccess("/monitoring/orders")}
                     <a
                         href="/monitoring/orders"
+                        use:inertia
                         title="Cek Orders"
                         class="flex items-center gap-3 rounded-xl text-[13px] font-medium transition-all {isSidebarOpen
                             ? 'px-3.5 py-2.5 w-full'
@@ -198,9 +213,12 @@
                             <span class="truncate">Cek Orders</span>
                         {/if}
                     </a>
+                    {/if}
 
+                    {#if canAccess("/web/users")}
                     <a
                         href="/web/users"
+                        use:inertia
                         title="Users & Access"
                         class="flex items-center gap-3 rounded-xl text-[13px] font-medium transition-all {isSidebarOpen
                             ? 'px-3.5 py-2.5 w-full'
@@ -226,9 +244,12 @@
                             <span class="truncate">Users</span>
                         {/if}
                     </a>
+                    {/if}
 
+                    {#if canAccess("/web/master-menus")}
                     <a
                         href="/web/master-menus"
+                        use:inertia
                         title="Master Menu"
                         class="flex items-center gap-3 rounded-xl text-[13px] font-medium transition-all {isSidebarOpen
                             ? 'px-3.5 py-2.5 w-full'
@@ -254,9 +275,12 @@
                             <span class="truncate">Master Menu</span>
                         {/if}
                     </a>
+                    {/if}
 
+                    {#if canAccess("/web/master-products")}
                     <a
                         href="/web/master-products"
+                        use:inertia
                         title="Master Product"
                         class="flex items-center gap-3 rounded-xl text-[13px] font-medium transition-all {isSidebarOpen
                             ? 'px-3.5 py-2.5 w-full'
@@ -271,6 +295,27 @@
                             <span class="truncate">Master Product</span>
                         {/if}
                     </a>
+                    {/if}
+
+                    {#if isSuperadmin}
+                    <a
+                        href="/web/user-access"
+                        use:inertia
+                        title="User Access Setting"
+                        class="flex items-center gap-3 rounded-xl text-[13px] font-medium transition-all {isSidebarOpen
+                            ? 'px-3.5 py-2.5 w-full'
+                            : 'h-10 w-10 justify-center'} {isUserAccessActive()
+                            ? 'bg-emerald-700 text-white shadow-sm shadow-emerald-700/20'
+                            : 'text-zinc-500 hover:bg-zinc-50 hover:text-zinc-900'}"
+                    >
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                        </svg>
+                        {#if isSidebarOpen}
+                            <span class="truncate">User Access</span>
+                        {/if}
+                    </a>
+                    {/if}
                 </nav>
             </div>
 

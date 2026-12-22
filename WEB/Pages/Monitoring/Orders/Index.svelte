@@ -9,7 +9,7 @@
     let {
         authUser = "",
         orders = [],
-        pagination = { current_page: 1, last_page: 1, per_page: 15, total: 0, from: 0, to: 0 },
+        pagination = { current_page: 1, last_page: 1, per_page: 10, total: 0, from: 0, to: 0 },
         filterOptions = { branches: [], order_statuses: [], survey_statuses: [] },
         filters = {},
     } = $props();
@@ -24,6 +24,7 @@
     let debounceTimer;
 
     const columns = [
+        { key: "no", label: "No", class: "w-12" },
         { key: "order_number", label: "Nomor Order" },
         { key: "submission_date", label: "Tgl Pengajuan" },
         { key: "customer_name", label: "Customer" },
@@ -82,6 +83,18 @@
     function goDetail(orderId) {
         const params = buildParams(pagination.current_page || 1);
         router.get(`/monitoring/orders/${orderId}`, params);
+    }
+
+    function goToUrl(url) {
+        if (!url) return;
+        loading = true;
+        router.visit(url, {
+            preserveState: true,
+            preserveScroll: true,
+            onFinish: () => {
+                loading = false;
+            },
+        });
     }
 
     function formatRupiah(val) {
@@ -256,7 +269,10 @@
                 </div>
             {/snippet}
 
-            {#snippet row(item)}
+            {#snippet row(item, i)}
+                <td class="px-4 py-3.5 font-medium tabular-nums text-zinc-500 whitespace-nowrap">
+                    {(pagination.from || 1) + i}
+                </td>
                 <td class="px-4 py-3.5 font-semibold text-emerald-700 hover:underline whitespace-nowrap">
                     {item.order_number}
                 </td>
@@ -295,31 +311,23 @@
             {#snippet footer()}
                 <div class="flex flex-col sm:flex-row items-center justify-between gap-3">
                     <div>
-                        Menampilkan <span class="font-medium text-zinc-800">{pagination.from || 0}</span> -
-                        <span class="font-medium text-zinc-800">{pagination.to || 0}</span> dari
-                        <span class="font-medium text-zinc-800">{pagination.total || 0}</span> order
+                        Menampilkan <span class="font-medium text-zinc-800">{pagination.from || 0}</span>–<span class="font-medium text-zinc-800">{pagination.to || 0}</span> dari <span class="font-medium text-zinc-800">{pagination.total || 0}</span> order
                     </div>
-                    <div class="flex items-center gap-2">
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={pagination.current_page <= 1 || loading}
-                            onclick={() => fetchOrders(pagination.current_page - 1)}
-                        >
-                            Sebelumnya
-                        </Button>
-                        <span class="px-2 text-zinc-700 font-medium">
-                            Hal {pagination.current_page} / {pagination.last_page}
-                        </span>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            disabled={pagination.current_page >= pagination.last_page || loading}
-                            onclick={() => fetchOrders(pagination.current_page + 1)}
-                        >
-                            Berikutnya
-                        </Button>
-                    </div>
+                    {#if (pagination.last_page ?? 1) > 1}
+                        <div class="flex flex-wrap items-center gap-1">
+                            {#each pagination.links || [] as link}
+                                <Button
+                                    variant={link.active ? "default" : "outline"}
+                                    size="sm"
+                                    disabled={!link.url || loading}
+                                    onclick={() => goToUrl(link.url)}
+                                    class="min-w-8"
+                                >
+                                    {@html link.label}
+                                </Button>
+                            {/each}
+                        </div>
+                    {/if}
                 </div>
             {/snippet}
         </DataTable>

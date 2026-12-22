@@ -21,6 +21,7 @@
     let debounceTimer = null;
 
     const columns = [
+        { key: "no", label: "No", class: "w-12" },
         { key: "contract", label: "No. Kontrak" },
         { key: "customer", label: "Debitur" },
         { key: "branch", label: "Cabang" },
@@ -218,8 +219,11 @@
                 </div>
             {/snippet}
 
-            {#snippet row(item)}
+            {#snippet row(item, i)}
                 {@const badge = statusBadge(item.status, item.status_rec)}
+                <td class="px-4 py-3.5 align-top font-medium tabular-nums text-zinc-500">
+                    {(credits.from ?? 1) + i}
+                </td>
                 <td class="px-4 py-3.5 align-top">
                     <div class="font-semibold text-emerald-700 tabular-nums">
                         {item.loan_number || "-"}

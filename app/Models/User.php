@@ -25,6 +25,7 @@ class User extends Authenticatable
         'alamat',
         'gender',
         'status',
+        'web_access_enabled',
         'keterangan',
         'mobile_number',
         'profile_photo_path',

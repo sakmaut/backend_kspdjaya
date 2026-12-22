@@ -24,6 +24,7 @@
     let debounceTimer = null;
 
     const columns = [
+        { key: "no", label: "No", class: "w-12" },
         { key: "user", label: "Nama / Username" },
         { key: "employee_id", label: "Employee ID" },
         { key: "branch", label: "Cabang" },
@@ -200,7 +201,10 @@
                 </div>
             {/snippet}
 
-            {#snippet row(item)}
+            {#snippet row(item, i)}
+                <td class="px-4 py-3.5 font-medium tabular-nums text-zinc-500">
+                    {(users.from ?? 1) + i}
+                </td>
                 <td class="px-4 py-3.5">
                     <div class="font-semibold text-zinc-900">{item.fullname || "-"}</div>
                     <div class="text-[11px] text-emerald-700 font-medium">@{item.username || "-"}</div>

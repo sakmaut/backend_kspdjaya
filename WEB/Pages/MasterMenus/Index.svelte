@@ -8,7 +8,7 @@
     import DataTable from "../../Components/DataTable.svelte";
 
     let {
-        menus = [],
+        menus = { data: [], links: [], from: 0, to: 0, total: 0, last_page: 1 },
         parentOptions = [],
         filters = { q: "", status: "" },
         authUser = "",
@@ -20,6 +20,7 @@
     let debounceTimer = null;
 
     const columns = [
+        { key: "no", label: "No", class: "w-12" },
         { key: "order", label: "Order" },
         { key: "menu_name", label: "Nama Menu" },
         { key: "route", label: "Route" },
@@ -36,12 +37,13 @@
         new Map(parentOptions.map((p) => [String(p.id), p.menu_name])),
     );
 
-    function applyFilters() {
+    function applyFilters(page = 1) {
         router.get(
             "/web/master-menus",
             {
                 q: q || undefined,
                 status: status || undefined,
+                page: page > 1 ? page : undefined,
             },
             {
                 preserveState: true,
@@ -49,6 +51,11 @@
                 replace: true,
             },
         );
+    }
+
+    function goToUrl(url) {
+        if (!url) return;
+        router.visit(url, { preserveState: true, preserveScroll: true });
     }
 
     function onSearchInput() {
@@ -154,7 +161,7 @@
 
         <DataTable
             {columns}
-            items={menus}
+            items={menus.data || []}
             emptyText="Belum ada data master menu."
         >
             {#snippet toolbar()}
@@ -171,7 +178,7 @@
                     <div class="flex items-center gap-2">
                         <Select
                             bind:value={status}
-                            onchange={applyFilters}
+                            onchange={() => applyFilters(1)}
                         >
                             <option value="">Semua Status</option>
                             <option value="active">active</option>
@@ -210,7 +217,10 @@
                 </div>
             {/snippet}
 
-            {#snippet row(item)}
+            {#snippet row(item, i)}
+                <td class="px-4 py-3.5 font-medium tabular-nums text-zinc-500">
+                    {(menus.from ?? 1) + i}
+                </td>
                 <td class="px-4 py-3.5 text-xs font-semibold tabular-nums text-zinc-600">
                     {item.order ?? 0}
                 </td>
@@ -248,6 +258,29 @@
                         </Button>
                     </div>
                 </td>
+            {/snippet}
+
+            {#snippet footer()}
+                <div class="flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div>
+                        Menampilkan <span class="font-medium text-zinc-800">{menus.from ?? 0}</span>–<span class="font-medium text-zinc-800">{menus.to ?? 0}</span> dari <span class="font-medium text-zinc-800">{menus.total ?? 0}</span> menu
+                    </div>
+                    {#if (menus.last_page ?? 1) > 1}
+                        <div class="flex flex-wrap items-center gap-1">
+                            {#each menus.links || [] as link}
+                                <Button
+                                    variant={link.active ? "default" : "outline"}
+                                    size="sm"
+                                    disabled={!link.url}
+                                    onclick={() => goToUrl(link.url)}
+                                    class="min-w-8"
+                                >
+                                    {@html link.label}
+                                </Button>
+                            {/each}
+                        </div>
+                    {/if}
+                </div>
             {/snippet}
         </DataTable>
     </div>

@@ -28,6 +28,7 @@
     };
 
     const columns = [
+        { key: "no", label: "No", class: "w-12" },
         { key: "kategori", label: "Product" },
         { key: "ranges_count", label: "Range", align: "center" },
         { key: "tenors_count", label: "Tenor", align: "center" },
@@ -475,7 +476,8 @@
                 </div>
             {/snippet}
 
-            {#snippet row(item)}
+            {#snippet row(item, i)}
+                <td class="px-4 py-3 font-medium tabular-nums text-zinc-500">{i + 1}</td>
                 <td class="px-4 py-3 font-bold text-emerald-700">{productLabels[item.kategori] || item.kategori}</td>
                 <td class="px-4 py-3 text-center font-semibold tabular-nums text-zinc-800">{item.ranges_count}</td>
                 <td class="px-4 py-3 text-center font-semibold tabular-nums text-zinc-800">{item.tenors_count}</td>

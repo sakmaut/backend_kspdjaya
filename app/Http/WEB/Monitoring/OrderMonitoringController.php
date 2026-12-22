@@ -35,7 +35,7 @@ class OrderMonitoringController extends Controller
         ]);
 
         $allowedBranches = $this->policy->allowedBranchIds($request);
-        $perPage = (int) ($validated['per_page'] ?? 15);
+        $perPage = (int) ($validated['per_page'] ?? 10);
 
         $orders = $this->service->listOrders($validated, $allowedBranches, $perPage);
         $filterOptions = $this->service->getFilterOptions($allowedBranches);
@@ -75,6 +75,7 @@ class OrderMonitoringController extends Controller
         return Inertia::render('Monitoring/Orders/Show', [
             'order' => $detail,
             'canDownloadDocument' => $this->policy->canDownloadDocument($request),
+            'downgradeOptions' => $this->service->getDowngradeOptions($orderAuth->ID),
             'backFilters' => $request->only([
                 'q',
                 'search_order',
@@ -123,5 +124,30 @@ class OrderMonitoringController extends Controller
         }
 
         abort(404, 'File dokumen tidak tersedia di storage.');
+    }
+
+    public function downgradeStatus(Request $request, string $order): RedirectResponse
+    {
+        $orderAuth = $this->service->findOrderForAuth($order);
+        abort_if(!$orderAuth, 404, 'Order tidak ditemukan.');
+        abort_unless($this->policy->view($request, $orderAuth->BRANCH), 403);
+
+        $validated = $request->validate([
+            'target_code' => ['required', 'string', 'max:20'],
+            'reason' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $actor = $request->user();
+        abort_if(!$actor, 401);
+
+        $selected = $this->service->downgradeStatus(
+            $orderAuth->ID,
+            $validated['target_code'],
+            trim((string) ($validated['reason'] ?? '')),
+            $actor,
+            $this->policy->cacheScopeKey($request)
+        );
+
+        return back()->with('success', "Status order berhasil diturunkan ke {$selected['label']}.");
     }
 }

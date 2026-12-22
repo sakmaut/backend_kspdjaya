@@ -44,7 +44,7 @@ class UserWebController extends Controller
             ->when($status !== '' && strtolower($status) !== 'all', fn ($q) => $q->where('status', $status))
             ->orderBy('fullname', 'asc');
 
-        $users = $query->paginate(15)->withQueryString()->through(fn ($u) => [
+        $users = $query->paginate(10)->withQueryString()->through(fn ($u) => [
             'id' => $u->id,
             'username' => $u->username,
             'fullname' => $u->fullname,
@@ -104,6 +104,7 @@ class UserWebController extends Controller
             ->toArray();
 
         $allMenus = M_MasterMenu::whereNull('deleted_at')
+            ->where('type', 'web')
             ->orderByRaw('CAST(COALESCE(`order`, 9999) AS UNSIGNED) ASC')
             ->orderBy('menu_name')
             ->get()

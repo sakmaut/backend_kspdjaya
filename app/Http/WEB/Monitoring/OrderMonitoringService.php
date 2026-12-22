@@ -2,9 +2,12 @@
 
 namespace App\Http\WEB\Monitoring;
 
+use App\Models\M_ApplicationApproval;
+use App\Models\M_ApplicationApprovalLog;
 use App\Models\M_Branch;
 use App\Models\M_CrApplication;
 use App\Models\M_CrCollateralDocument;
+use App\Models\M_Credit;
 use App\Models\M_CrOrder;
 use App\Models\M_CrSurveyDocument;
 use App\Models\M_Customer;
@@ -12,7 +15,10 @@ use App\Models\M_CustomerDocument;
 use App\Models\M_SurveyApproval;
 use App\Models\M_SurveyApprovalLog;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class OrderMonitoringService
 {
@@ -193,6 +199,7 @@ class OrderMonitoringService
                 'total' => $paginator->total(),
                 'from' => $paginator->firstItem(),
                 'to' => $paginator->lastItem(),
+                'links' => $paginator->linkCollection()->toArray(),
             ],
         ];
     }
@@ -843,5 +850,130 @@ class OrderMonitoringService
             return str_repeat('*', $len);
         }
         return substr($val, 0, $start) . str_repeat('*', $len - $start - $end) . substr($val, -$end);
+    }
+
+    public function getDowngradeOptions(string $orderId): array
+    {
+        $app = M_CrApplication::query()
+            ->with(['approval', 'cr_survey.survey_approval', 'credit'])
+            ->find($orderId);
+
+        if (!$app) {
+            return [];
+        }
+
+        // Tidak boleh turunkan status jika kontrak credit aktif sudah terbentuk
+        if ($app->credit && strtoupper((string) $app->credit->STATUS) === 'A') {
+            return [];
+        }
+
+        $currentCode = strtoupper((string) (
+            $app->approval?->code
+            ?? $app->cr_survey?->survey_approval?->CODE
+            ?? ''
+        ));
+
+        $catalog = [
+            'WAHO' => ['code' => 'WAHO', 'label' => 'WAHO — Menunggu Approval HO', 'result' => 'menunggu ho'],
+            'REORHO' => ['code' => 'REORHO', 'label' => 'REORHO — Revisi HO', 'result' => 'ada revisi ho'],
+            'WAKPS' => ['code' => 'WAKPS', 'label' => 'WAKPS — Menunggu Approval Kapos', 'result' => 'menunggu kapos'],
+            'REORKPS' => ['code' => 'REORKPS', 'label' => 'REORKPS — Revisi Kapos', 'result' => 'ada revisi kapos'],
+            'DROR' => ['code' => 'DROR', 'label' => 'DROR — Draft Order', 'result' => 'draft order'],
+            'WADM' => ['code' => 'WADM', 'label' => 'WADM — Menunggu Admin', 'result' => 'menunggu admin'],
+            'DRSVY' => ['code' => 'DRSVY', 'label' => 'DRSVY — Draft Survei', 'result' => 'draft survey'],
+        ];
+
+        $transitions = [
+            'APHO' => ['WAHO', 'REORHO', 'WAKPS'],
+            'CLHO' => ['WAHO', 'REORHO', 'WAKPS'],
+            'WAHO' => ['WAKPS', 'REORKPS', 'WADM'],
+            'APKPS' => ['WAKPS', 'REORKPS', 'WADM'],
+            'CLKPS' => ['WAKPS', 'REORKPS', 'WADM'],
+            'WAKPS' => ['DROR', 'WADM', 'DRSVY'],
+            'REORHO' => ['WAKPS', 'DROR', 'WADM'],
+            'REORKPS' => ['DROR', 'WADM', 'DRSVY'],
+            'REORADM' => ['WADM', 'DRSVY'],
+            'DROR' => ['WADM', 'DRSVY'],
+            'WADM' => ['DRSVY'],
+        ];
+
+        $allowedCodes = $transitions[$currentCode] ?? [];
+
+        return array_values(array_map(fn ($code) => $catalog[$code], $allowedCodes));
+    }
+
+    public function downgradeStatus(string $orderId, string $targetCode, string $reason, User $actor, string $scopeKey): array
+    {
+        $options = $this->getDowngradeOptions($orderId);
+        $selected = collect($options)->firstWhere('code', strtoupper($targetCode));
+
+        if (!$selected) {
+            throw ValidationException::withMessages([
+                'target_code' => 'Transisi penurunan status tidak diizinkan untuk kondisi order saat ini.',
+            ]);
+        }
+
+        $now = Carbon::now('Asia/Jakarta');
+
+        DB::transaction(function () use ($orderId, $selected, $reason, $actor, $now) {
+            $app = M_CrApplication::query()
+                ->with(['approval', 'cr_survey.survey_approval', 'cr_oder', 'credit'])
+                ->lockForUpdate()
+                ->findOrFail($orderId);
+
+            if ($app->credit && strtoupper((string) $app->credit->STATUS) === 'A') {
+                throw ValidationException::withMessages([
+                    'target_code' => 'Order sudah menjadi Credit aktif, tidak dapat diturunkan statusnya.',
+                ]);
+            }
+
+            $code = $selected['code'];
+            $result = $selected['result'];
+            $desc = $reason !== '' ? $reason : "Penurunan status ke {$code}";
+
+            $approval = $app->approval ?? M_ApplicationApproval::where('cr_application_id', $app->ID)->first();
+            if ($approval) {
+                $approval->update([
+                    'code' => $code,
+                    'application_result' => $result,
+                    'cr_application_ho_desc' => $desc,
+                ]);
+
+                M_ApplicationApprovalLog::create([
+                    'CODE' => $code,
+                    'POSITION' => $actor->position ?? 'SUPERADMIN',
+                    'APPLICATION_APPROVAL_ID' => $app->ID,
+                    'ONCHARGE_PERSON' => $actor->id,
+                    'ONCHARGE_TIME' => $now,
+                    'ONCHARGE_DESCR' => $desc,
+                    'APPROVAL_RESULT' => $result,
+                ]);
+            }
+
+            $surveyApproval = $app->cr_survey?->survey_approval
+                ?? ($app->CR_SURVEY_ID ? M_SurveyApproval::where('CR_SURVEY_ID', $app->CR_SURVEY_ID)->first() : null);
+
+            if ($surveyApproval) {
+                $surveyApproval->update([
+                    'CODE' => $code,
+                    'ONCHARGE_PERSON' => $actor->id,
+                    'ONCHARGE_TIME' => $now,
+                    'ONCHARGE_DESCR' => $desc,
+                    'APPROVAL_RESULT' => $result,
+                ]);
+
+                M_SurveyApprovalLog::create([
+                    'CODE' => $code,
+                    'SURVEY_APPROVAL_ID' => $app->CR_SURVEY_ID,
+                    'ONCHARGE_PERSON' => $actor->id,
+                    'ONCHARGE_TIME' => $now,
+                    'APPROVAL_RESULT' => $result,
+                ]);
+            }
+        });
+
+        Cache::forget("monitoring:order:detail:v1:{$scopeKey}:{$orderId}");
+
+        return $selected;
     }
 }

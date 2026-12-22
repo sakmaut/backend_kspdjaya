@@ -30,8 +30,9 @@ class MasterMenuWebController extends Controller
             ->when($status !== '', fn ($q) => $q->where('status', $status))
             ->orderByRaw('CAST(COALESCE(`order`, 9999) AS UNSIGNED) ASC')
             ->orderBy('menu_name')
-            ->get()
-            ->toArray();
+            ->paginate(10)
+            ->withQueryString()
+            ->through(fn ($m) => $m->toArray());
 
         $allParents = M_MasterMenu::whereNull('deleted_at')
             ->orderBy('menu_name')

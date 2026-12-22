@@ -1,5 +1,5 @@
 <script>
-    import { router } from "@inertiajs/svelte";
+    import { page, router, useForm } from "@inertiajs/svelte";
     import SidebarLayout from "../../../Components/SidebarLayout.svelte";
     import Card from "../../../Components/Card.svelte";
     import Button from "../../../Components/Button.svelte";
@@ -8,8 +8,32 @@
         authUser = "",
         order,
         canDownloadDocument = true,
+        downgradeOptions = [],
         backFilters = {},
     } = $props();
+
+    let flash = $derived(page.props.flash ?? {});
+    let showDowngradeModal = $state(false);
+    const downgradeForm = useForm({
+        target_code: "",
+        reason: "",
+    });
+
+    function openDowngradeModal() {
+        downgradeForm.target_code = downgradeOptions[0]?.code ?? "";
+        downgradeForm.reason = "";
+        showDowngradeModal = true;
+    }
+
+    function submitDowngrade(e) {
+        e.preventDefault();
+        downgradeForm.post(`/monitoring/orders/${order.order_id}/downgrade-status`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                showDowngradeModal = false;
+            },
+        });
+    }
 
     let activeTab = $state("detail"); // max 2 top-level tabs: 'detail' | 'history'
 
@@ -163,15 +187,32 @@
                     </p>
                 </div>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
                 <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border {statusBadgeClass(order.summary.survey_status)}">
                     Survei: {order.summary.survey_status}
                 </span>
                 <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border {statusBadgeClass(order.summary.order_status)}">
                     Order: {order.summary.order_status}
                 </span>
+                {#if downgradeOptions.length > 0}
+                    <Button variant="outline" size="sm" onclick={openDowngradeModal}>
+                        Turunkan Status
+                    </Button>
+                {/if}
             </div>
         </div>
+
+        {#if flash?.success}
+            <div class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+                {flash.success}
+            </div>
+        {/if}
+
+        {#if flash?.error}
+            <div class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+                {flash.error}
+            </div>
+        {/if}
 
         <!-- Max 2 Top-Level Tabs -->
         <div class="flex items-center gap-2 border-b border-zinc-200 pb-2">
@@ -1036,6 +1077,67 @@
                     class="max-h-[75vh] object-contain transition-transform"
                 />
             </div>
+        </div>
+    {/if}
+    <!-- Downgrade Status Modal -->
+    {#if showDowngradeModal}
+        <div
+            class="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 p-4"
+            role="dialog"
+            aria-modal="true"
+        >
+            <Card class="w-full max-w-md p-6">
+                <h2 class="text-base font-semibold text-zinc-950">Turunkan Status Order</h2>
+                <p class="mt-1 text-xs text-zinc-500">
+                    Order <span class="font-medium text-zinc-900">{order.summary.order_number}</span> ·
+                    Status saat ini: <span class="font-medium text-zinc-900">{order.summary.order_status}</span>
+                </p>
+
+                <form onsubmit={submitDowngrade} class="mt-4 space-y-3">
+                    <div class="space-y-2">
+                        {#each downgradeOptions as opt (opt.code)}
+                            <label class="flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition-colors {downgradeForm.target_code === opt.code
+                                ? 'border-emerald-700 bg-emerald-50/40'
+                                : 'border-zinc-200 hover:bg-zinc-50'}">
+                                <input
+                                    type="radio"
+                                    name="target_code"
+                                    value={opt.code}
+                                    bind:group={downgradeForm.target_code}
+                                    class="mt-0.5 accent-emerald-700"
+                                />
+                                <div class="text-xs font-medium text-zinc-900">{opt.label}</div>
+                            </label>
+                        {/each}
+                    </div>
+
+                    <div class="space-y-1">
+                        <label for="downgrade_reason" class="block text-xs font-medium text-zinc-700">
+                            Keterangan / Alasan
+                        </label>
+                        <input
+                            id="downgrade_reason"
+                            type="text"
+                            bind:value={downgradeForm.reason}
+                            placeholder="Opsional..."
+                            class="h-9 w-full rounded-md border border-zinc-200 bg-white px-3 text-xs text-zinc-900 focus:border-emerald-600 focus:outline-none"
+                        />
+                    </div>
+
+                    {#if downgradeForm.errors.target_code}
+                        <p class="text-xs text-rose-600">{downgradeForm.errors.target_code}</p>
+                    {/if}
+
+                    <div class="flex justify-end gap-2 pt-2">
+                        <Button variant="outline" size="sm" onclick={() => (showDowngradeModal = false)}>
+                            Batal
+                        </Button>
+                        <Button type="submit" size="sm" disabled={downgradeForm.processing || !downgradeForm.target_code}>
+                            {downgradeForm.processing ? "Menyimpan..." : "Turunkan Status"}
+                        </Button>
+                    </div>
+                </form>
+            </Card>
         </div>
     {/if}
 </SidebarLayout>
