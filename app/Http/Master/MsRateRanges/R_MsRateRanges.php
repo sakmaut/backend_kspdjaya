@@ -126,20 +126,19 @@ class R_MsRateRanges
             ->get();
     }
 
-    public function findFeeNominals(string $kategori, float $nominal, int $tenor, array $kodes): array
-    {
-        $scheme = $this->findFeeByKode($kategori, $nominal, $tenor, $kodes)
-            ->first()?->schemes->first();
+    // public function findFeeNominals(string $kategori, float $nominal, int $tenor, array $kodes): array
+    // {
+    //     $scheme = $this->findFeeByKode($kategori, $nominal, $tenor, $kodes)->first()?->schemes->first();
 
-        if (!$scheme) {
-            return [];
-        }
+    //     if (!$scheme) {
+    //         return [];
+    //     }
 
-        return $scheme->fees
-            ->filter(fn($fee) => $fee->component !== null)
-            ->mapWithKeys(fn($fee) => [$fee->component->kode => (float) $fee->nominal])
-            ->all();
-    }
+    //     return $scheme->fees
+    //         ->filter(fn($fee) => $fee->component !== null)
+    //         ->mapWithKeys(fn($fee) => [$fee->component->kode => (float) $fee->nominal])
+    //         ->all();
+    // }
 
     public function firstOrCreate(array $attributes, array $values = [])
     {

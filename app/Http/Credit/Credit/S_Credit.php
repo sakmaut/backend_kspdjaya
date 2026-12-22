@@ -133,7 +133,6 @@ class S_Credit
         $crGuarantor = $data->cr_guarantors;
         $crSpouse = $data->cr_spouse;
         $guaranteeVehicles = $data->guarantee_vehicles;
-        // $pihak1 = $this->repository->getKaposByBranch($data->BRANCH);
         $pihak1 = $data->getKaposByBranch?->getKapos;
 
         $existingCredit = $data->credits->first();
@@ -615,23 +614,14 @@ class S_Credit
             return;
         }
 
-        $fees = $this->rateRanges->findFeeNominals(
-            $kategori,
-            (float) ($data->SUBMISSION_VALUE ?? 0),
-            (int) ($data->TENOR ?? 0),
-            array_keys($rules)
-        );
+        $fees = $this->parseAllFee($data->ALL_FEE)->pluck('nominal', 'kode');
 
-        if (empty($fees)) {
-            return;
-        }
-
-        $branchId   = (string) $data->BRANCH;
-        $branchName = $this->repository->findBranch($branchId)->NAME ?? null;
+        $branchId     = (string) $data->BRANCH;
+        $branchName   = $this->repository->findBranch($branchId)->NAME ?? null;
         $customerName = strtoupper($data->cr_personal->NAME ?? '');
 
         foreach ($rules as $kode => $type) {
-            $nominal = $fees[$kode] ?? 0;
+            $nominal = (float) ($fees[$kode] ?? 0);
 
             if ($nominal <= 0) {
                 continue;
@@ -646,6 +636,15 @@ class S_Credit
                 $request->user()->id
             );
         }
+    }
+
+    private function parseAllFee(mixed $allFee): Collection
+    {
+        while (is_string($allFee)) {
+            $allFee = json_decode($allFee, true);
+        }
+
+        return collect($allFee ?? []);
     }
 
     private function handleRevisi(Request $request, string $orderNumber): array
