@@ -2,27 +2,12 @@
 
 namespace App\Http\Resources;
 
-use App\Models\M_Credit;
-use App\Models\M_CrProspect;
-use App\Models\M_CrSurveyDocument;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
-use Illuminate\Support\Facades\Auth;
-use App\Models\M_HrEmployee;
-use App\Models\M_ProspectApproval;
-use App\Models\M_SurveyApproval;
-use App\Models\User;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\DB;
 
 class R_CrProspect extends JsonResource
 {
-    /**
-     * Transform the resource into an array.
-     *
-     * @return array<string, mixed>
-     */
-
     public function toArray(Request $request): array
     {
         $application = $this->cr_application;
