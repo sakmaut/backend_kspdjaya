@@ -19,10 +19,16 @@ class S_TrxTransaksi
     public function getAll(array $filter = [])
     {
         $branchId = $filter['BranchId'] ?? null;
-        $saldo    = $branchId ? $this->saldoRepository->findByBranchId($branchId) : null;
+
+        if ($branchId) {
+            $saldo = $this->saldoRepository->findByBranchId($branchId);
+            $saldo = $saldo ? new Rs_TrxSaldo($saldo) : null;
+        } else {
+            $saldo = ['Balance' => $this->saldoRepository->sumBalance()];
+        }
 
         return [
-            'Saldo'     => $saldo ? new Rs_TrxSaldo($saldo) : null,
+            'Saldo'     => $saldo,
             'Transaksi' => Rs_TrxTransaksi::collection($this->repository->getAll($filter)),
         ];
     }

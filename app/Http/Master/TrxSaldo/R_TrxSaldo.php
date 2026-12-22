@@ -30,6 +30,11 @@ class R_TrxSaldo
         return $this->model->query()->select($this->columns)->whereKey($id)->first();
     }
 
+    public function sumBalance(): float
+    {
+        return (float) $this->model->query()->sum('balance');
+    }
+
     public function findByBranchId(string $branchId, bool $lock = false)
     {
         $query = $this->model->query()

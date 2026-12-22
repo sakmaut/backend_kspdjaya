@@ -14,10 +14,14 @@ class C_TrxTransaksi extends Controller
 
     public function index(Request $request)
     {
-        return ApiResponse::run(fn() => $this->services->getAll(
-            $request->only(['Type', 'StartDate', 'EndDate'])
-                + ['BranchId' => $request->user()->branch_id]
-        ));
+        $user = $request->user();
+        $filters = $request->only(['Type', 'StartDate', 'EndDate']);
+
+        if ($user->position !== 'HO') {
+            $filters['BranchId'] = $user->branch_id;
+        }
+
+        return ApiResponse::run(fn() => $this->services->getAll($filters));
     }
 
     public function show(string $id)
