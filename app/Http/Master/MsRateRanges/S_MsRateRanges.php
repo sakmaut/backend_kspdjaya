@@ -355,16 +355,33 @@ class S_MsRateRanges
         $userId = $request->user()->id ?? 'SYSTEM';
 
         return DB::transaction(function () use ($rows, $userId) {
+            $rangeKey = fn($kategori, $min, $max) => strtolower($kategori) . '|' . (float) $min . '|' . (float) $max;
+
+            // 1. hapus dulu range yang ada di file, beserta scheme dan fee-nya
+            $targets = collect($rows)->map(fn($row) => $rangeKey($row['jenis'], $row['min'], $row['max']));
+
+            $oldRanges = $this->repository->getAll()->filter(
+                fn($range) => $targets->contains($rangeKey($range->kategori, $range->min_nominal, $range->max_nominal))
+            );
+
+            $oldRanges->each(fn($range) => $this->repository->delete($range));
+
+            // baris dobel (tenor sama, musiman: tenor + periode sama) pakai yang terakhir
+            $uniqueRows = collect($rows)->reverse()->unique(fn($row) => implode('|', [
+                $rangeKey($row['jenis'], $row['min'], $row['max']),
+                (int) $row['tenor'],
+                $row['jenis'] === 'musiman' ? (int) ($row['periode'] ?: 1) : '',
+            ]))->reverse();
+
+            // 2. insert ulang
             $ranges  = [];
             $created = 0;
-            $updated = 0;
 
-            foreach ($rows as $i => $row) {
+            foreach ($uniqueRows as $i => $row) {
                 $this->checkTotalAdmin($row, $i);
 
                 $kategori = $row['jenis'];
-                $period   = (int) (($row['periode'] ?? null) ?: 1);
-                $key      = "{$kategori}|{$row['min']}|{$row['max']}";
+                $key      = $rangeKey($kategori, $row['min'], $row['max']);
 
                 $rate = $kategori === 'bunga_menurun'
                     ? $row['bunga']
@@ -382,29 +399,15 @@ class S_MsRateRanges
                     ]
                 );
 
-                $rangeId = $ranges[$key]->id;
+                $scheme = $this->schemeRepository->store([
+                    'ms_rate_range_id' => $ranges[$key]->id,
+                    'tenor'            => $row['tenor'],
+                    'bunga'            => round((float) $rate * 100, 7),
+                    'period'           => (int) ($row['periode'] ?: 1),
+                    'is_active'        => true,
+                ]);
 
-                // musiman dibedakan per tenor + periode, selain itu per tenor saja
-                $scheme = $this->schemeRepository->findByRangeId($rangeId)->first(
-                    fn($item) => $item->tenor == $row['tenor']
-                        && ($kategori !== 'musiman' || $item->period == $period)
-                );
-
-                $schemeData = [
-                    'tenor'     => $row['tenor'],
-                    'bunga'     => round((float) $rate * 100, 7),
-                    'period'    => $period,
-                    'is_active' => true,
-                ];
-
-                if ($scheme) {
-                    $this->schemeRepository->update($scheme, $schemeData);
-                    $this->schemeFeeRepository->deleteBySchemeId($scheme->id);
-                    $updated++;
-                } else {
-                    $scheme = $this->schemeRepository->store($schemeData + ['ms_rate_range_id' => $rangeId]);
-                    $created++;
-                }
+                $created++;
 
                 $this->storeFees($scheme->id, array_map(
                     fn($kode) => ['key' => $kode, 'value' => $row[$kode] ?? 0],
@@ -413,10 +416,10 @@ class S_MsRateRanges
             }
 
             return [
-                'total_baris'     => count($rows),
-                'total_range'     => count($ranges),
-                'scheme_baru'     => $created,
-                'scheme_diupdate' => $updated,
+                'total_baris'   => count($rows),
+                'total_range'   => count($ranges),
+                'range_dihapus' => $oldRanges->count(),
+                'scheme_baru'   => $created,
             ];
         });
     }

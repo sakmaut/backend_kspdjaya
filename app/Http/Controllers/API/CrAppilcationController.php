@@ -859,9 +859,14 @@ class CrAppilcationController extends Controller
                 'jenis_angsuran' => $check_survey_id->jenis_angsuran,
                 'tenor'          => $check_survey_id->tenor,
             ]);
+            $feeRequest->setUserResolver($request->getUserResolver());
 
             $feeResponse = $this->adminfee->fee($feeRequest);
             $fee = $feeResponse->getData();
+
+            if (!$feeResponse->isSuccessful()) {
+                throw new Exception($fee->message ?? 'Gagal menghitung admin fee', 422);
+            }
 
             $uuid = Uuid::uuid7()->toString();
 
