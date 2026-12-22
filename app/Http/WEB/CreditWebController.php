@@ -17,6 +17,8 @@ use App\Models\M_PaymentAttachment;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -33,6 +35,24 @@ class CreditWebController extends Controller
         $creditType = trim((string) $request->input('type', ''));
 
         $query = M_Credit::query()
+            ->select([
+                'ID',
+                'LOAN_NUMBER',
+                'ORDER_NUMBER',
+                'CUST_CODE',
+                'BRANCH',
+                'CREDIT_TYPE',
+                'PERIOD',
+                'INSTALLMENT_COUNT',
+                'PCPL_ORI',
+                'INTRST_ORI',
+                'INSTALLMENT',
+                'STATUS',
+                'STATUS_REC',
+                'ENTRY_DATE',
+                'END_DATE',
+                'CREATED_AT',
+            ])
             ->with([
                 'customer:CUST_CODE,NAME',
                 'branch:ID,NAME',
@@ -62,11 +82,20 @@ class CreditWebController extends Controller
             'created_at' => $item->CREATED_AT,
         ]);
 
-        $stats = [
-            'total' => M_Credit::count(),
-            'active' => M_Credit::where('STATUS', CreditStatus::STATUS_ACTIVE)->count(),
-            'inactive' => M_Credit::where('STATUS', '!=', CreditStatus::STATUS_ACTIVE)->count(),
-        ];
+        $stats = Cache::remember('web:credits:stats:v1', 60, function () {
+            $row = DB::table('credit')
+                ->selectRaw('COUNT(*) as total, SUM(CASE WHEN STATUS = ? THEN 1 ELSE 0 END) as active', [CreditStatus::STATUS_ACTIVE])
+                ->first();
+
+            $total = (int) ($row->total ?? 0);
+            $active = (int) ($row->active ?? 0);
+
+            return [
+                'total' => $total,
+                'active' => $active,
+                'inactive' => max(0, $total - $active),
+            ];
+        });
 
         return Inertia::render('Credits/Index', [
             'credits' => $credits,

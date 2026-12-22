@@ -15,9 +15,9 @@ class ExceptionHandling
         Log::error($errorUuid, [
             'exception' => $e->getMessage(),
             'url' => $request->fullUrl(),
-            'user' => $request->user()->username ?? "",
-            'fullname' => $request->user()->fullname,
-            'position' => $request->user()->position
+            'user' => $request->user()?->username ?? "",
+            'fullname' => $request->user()?->fullname ?? "",
+            'position' => $request->user()?->position ?? ""
         ]);
 
         return response()->json(['message' => $e->getMessage()], 500);

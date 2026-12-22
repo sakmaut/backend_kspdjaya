@@ -2,6 +2,7 @@
 
 namespace App\Http\WEB;
 
+use App\Http\WEB\Services\CrApplicationApiClient;
 use App\Models\M_MasterMenu;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -55,6 +56,7 @@ class HandleInertiaRequests extends Middleware
             'authPosition' => $user?->position,
             'isSuperadmin' => $isSuperadmin,
             'allowedWebRoutes' => $allowedWebRoutes,
+            'crApiStatus' => $user ? app(CrApplicationApiClient::class)->getSafeStatus($request) : ['connected' => false, 'expires_at' => null],
             'flash' => [
                 'success' => $request->session()->get('success'),
                 'error' => $request->session()->get('error'),

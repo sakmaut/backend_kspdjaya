@@ -3,6 +3,7 @@
 namespace App\Http\WEB;
 
 use App\Http\Controllers\Controller;
+use App\Http\WEB\Services\CrApplicationApiClient;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -11,6 +12,10 @@ use Inertia\Response;
 
 class AuthWebController extends Controller
 {
+    public function __construct(
+        private readonly CrApplicationApiClient $crApiClient
+    ) {}
+
     public function showLogin(Request $request): Response|RedirectResponse
     {
         if (Auth::check() && $request->session()->has('web_auth_user')) {
@@ -57,12 +62,38 @@ class AuthWebController extends Controller
 
         $request->session()->regenerate();
         $request->session()->put('web_auth_user', $user->username);
+        $this->crApiClient->issueTokenForUser($request, $user);
 
         return redirect()->intended(route('web.dashboard'));
     }
 
+    public function loginCrApi(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'username' => ['required', 'string'],
+            'password' => ['required', 'string'],
+        ]);
+
+        $result = $this->crApiClient->authenticateWithCredentials(
+            $request,
+            $validated['username'],
+            $validated['password']
+        );
+
+        if (!$result['ok']) {
+            return back()->withErrors([
+                'cr_api' => $result['message'],
+            ]);
+        }
+
+        return back()->with('success', 'CR_Application API berhasil terautentikasi.');
+    }
+
     public function logout(Request $request): RedirectResponse
     {
+        $user = Auth::user();
+        $this->crApiClient->clearSessionToken($request, $user);
+
         Auth::logout();
         $request->session()->forget('web_auth_user');
         $request->session()->invalidate();

@@ -11,6 +11,7 @@ use Carbon\Carbon;
 use Exception;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -29,16 +30,20 @@ class UserWebController extends Controller
             : ($search === '' ? 'active' : 'all');
 
         $query = User::query()
+            ->select([
+                'id',
+                'username',
+                'fullname',
+                'email',
+                'position',
+                'status',
+                'web_access_enabled',
+                'mobile_number',
+                'branch_id',
+            ])
             ->with(['branch:ID,CODE,CODE_NUMBER,NAME'])
             ->whereNull('deleted_at')
-            ->when($search !== '', function ($q) use ($search) {
-                $q->where(function ($sub) use ($search) {
-                    $sub->where('username', 'LIKE', "%{$search}%")
-                        ->orWhere('fullname', 'LIKE', "%{$search}%")
-                        ->orWhere('employee_id', 'LIKE', "%{$search}%")
-                        ->orWhere('email', 'LIKE', "%{$search}%");
-                });
-            })
+            ->when($search !== '', fn ($q) => $q->where('username', '=', $search))
             ->when($branchId !== '', fn ($q) => $q->where('branch_id', $branchId))
             ->when($position !== '', fn ($q) => $q->where('position', $position))
             ->when($status !== '' && strtolower($status) !== 'all', fn ($q) => $q->where('status', $status))
@@ -52,6 +57,8 @@ class UserWebController extends Controller
             'email' => $u->email,
             'position' => $u->position,
             'status' => $u->status,
+            'web_access_enabled' => (bool) $u->web_access_enabled,
+            'is_superadmin' => strtoupper((string) $u->position) === 'SUPERADMIN',
             'mobile_number' => $u->mobile_number,
             'branch_id' => $u->branch_id,
             'branch_name' => $u->branch->NAME ?? '-',
@@ -72,11 +79,21 @@ class UserWebController extends Controller
             ->values()
             ->all();
 
-        $stats = [
-            'total' => User::whereNull('deleted_at')->count(),
-            'active' => User::whereNull('deleted_at')->where('status', 'active')->count(),
-            'inactive' => User::whereNull('deleted_at')->where(fn ($q) => $q->whereNull('status')->orWhere('status', '!=', 'active'))->count(),
-        ];
+        $stats = Cache::remember('web:users:stats:v1', 60, function () {
+            $row = DB::table('users')
+                ->whereNull('deleted_at')
+                ->selectRaw("COUNT(*) as total, SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) as active")
+                ->first();
+
+            $total = (int) ($row->total ?? 0);
+            $active = (int) ($row->active ?? 0);
+
+            return [
+                'total' => $total,
+                'active' => $active,
+                'inactive' => max(0, $total - $active),
+            ];
+        });
 
         return Inertia::render('Users/Index', [
             'users' => $users,
@@ -216,5 +233,24 @@ class UserWebController extends Controller
         } catch (Exception $e) {
             return back()->with('error', 'Gagal update menu access: ' . $e->getMessage());
         }
+    }
+
+    public function toggleWebAccess(Request $request, string $id): RedirectResponse
+    {
+        $user = User::whereNull('deleted_at')->findOrFail($id);
+
+        if (strtoupper((string) $user->position) === 'SUPERADMIN') {
+            return back()->with('success', 'User SUPERADMIN otomatis memiliki akses login web.');
+        }
+
+        $next = !(bool) $user->web_access_enabled;
+        $user->update([
+            'web_access_enabled' => $next,
+            'updated_at' => Carbon::now('Asia/Jakarta'),
+        ]);
+
+        $label = $next ? 'diizinkan' : 'dinonaktifkan';
+
+        return back()->with('success', "Akses login web untuk {$user->username} berhasil {$label}.");
     }
 }

@@ -9,6 +9,7 @@ use App\Http\WEB\MasterMenuWebController;
 use App\Http\WEB\MasterProduct\MasterProductController;
 use App\Http\WEB\Monitoring\CustomerLoanHistoryController;
 use App\Http\WEB\Monitoring\OrderMonitoringController;
+use App\Http\WEB\Settings\FormFieldSettingController;
 use App\Http\WEB\UserAccessSettingController;
 use App\Http\WEB\UserWebController;
 use App\Http\WEB\WebAuthMiddleware;
@@ -22,6 +23,7 @@ Route::middleware([HandleInertiaRequests::class])->group(function () {
     Route::middleware([WebAuthMiddleware::class])->group(function () {
         Route::get('/', [DashboardWebController::class, 'index'])->name('web.dashboard');
         Route::get('/dashboard', [DashboardWebController::class, 'index'])->name('web.dashboard.alias');
+        Route::post('/web/cr-api/login', [AuthWebController::class, 'loginCrApi'])->name('web.cr_api.login');
     });
 
     Route::middleware([WebAuthMiddleware::class . ':/credits'])->group(function () {
@@ -61,14 +63,24 @@ Route::middleware([HandleInertiaRequests::class])->group(function () {
 
     Route::middleware([WebAuthMiddleware::class . ':/monitoring/orders'])->group(function () {
         Route::get('/monitoring/orders', [OrderMonitoringController::class, 'index'])->name('web.monitoring.orders.index');
+        Route::get('/monitoring/orders/create', [OrderMonitoringController::class, 'create'])->name('web.monitoring.orders.create');
+        Route::post('/monitoring/orders', [OrderMonitoringController::class, 'store'])->name('web.monitoring.orders.store');
         Route::get('/monitoring/orders/{order}', [OrderMonitoringController::class, 'show'])->name('web.monitoring.orders.show');
+        Route::get('/monitoring/orders/{order}/edit', [OrderMonitoringController::class, 'edit'])->name('web.monitoring.orders.edit');
+        Route::put('/monitoring/orders/{order}', [OrderMonitoringController::class, 'update'])->name('web.monitoring.orders.update');
+        Route::delete('/monitoring/orders/{order}', [OrderMonitoringController::class, 'destroy'])->name('web.monitoring.orders.destroy');
         Route::post('/monitoring/orders/{order}/downgrade-status', [OrderMonitoringController::class, 'downgradeStatus'])->name('web.monitoring.orders.downgrade');
         Route::get('/monitoring/orders/{order}/loan-history', [CustomerLoanHistoryController::class, 'index'])->name('web.monitoring.orders.loan_history');
         Route::get('/monitoring/orders/{order}/documents/{document}', [OrderMonitoringController::class, 'streamDocument'])->name('web.monitoring.orders.document');
     });
 
+    Route::middleware([WebAuthMiddleware::class . ':/web/settings/form-fields'])->group(function () {
+        Route::get('/web/settings/form-fields', [FormFieldSettingController::class, 'index'])->name('web.settings.form_fields.index');
+        Route::post('/web/settings/form-fields', [FormFieldSettingController::class, 'update'])->name('web.settings.form_fields.update');
+    });
+
     Route::middleware([WebAuthMiddleware::class . ':SUPERADMIN'])->group(function () {
-        Route::get('/web/user-access', [UserAccessSettingController::class, 'index'])->name('web.user_access.index');
-        Route::post('/web/user-access', [UserAccessSettingController::class, 'update'])->name('web.user_access.update');
+        Route::get('/web/user-access', fn () => redirect()->route('web.users.index'))->name('web.user_access.index');
+        Route::post('/web/users/{id}/web-access', [UserWebController::class, 'toggleWebAccess'])->name('web.users.web_access.toggle');
     });
 });

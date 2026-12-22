@@ -199,6 +199,9 @@
                         Turunkan Status
                     </Button>
                 {/if}
+                <Button variant="outline" size="sm" onclick={() => router.visit(`/monitoring/orders/${order.order_id}/edit`)}>
+                    Edit Order
+                </Button>
             </div>
         </div>
 

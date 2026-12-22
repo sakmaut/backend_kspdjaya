@@ -1,5 +1,5 @@
 <script>
-    import { router } from "@inertiajs/svelte";
+    import { page, router } from "@inertiajs/svelte";
     import { untrack } from "svelte";
     import Card from "../../Components/Card.svelte";
     import Button from "../../Components/Button.svelte";
@@ -17,6 +17,9 @@
         authUser = "",
     } = $props();
 
+    let isSuperadmin = $derived(Boolean(page.props.isSuperadmin));
+    let flash = $derived(page.props.flash ?? {});
+
     let q = $state(untrack(() => filters.q ?? ""));
     let branchId = $state(untrack(() => filters.branch_id ?? ""));
     let position = $state(untrack(() => filters.position ?? ""));
@@ -30,9 +33,16 @@
         { key: "branch", label: "Cabang" },
         { key: "position", label: "Posisi" },
         { key: "contact", label: "No. HP / Email" },
+        { key: "web_access", label: "Akses Web" },
         { key: "status", label: "Status" },
         { key: "action", label: "Aksi", align: "right" },
     ];
+
+    function toggleWebAccess(item, e) {
+        e?.stopPropagation();
+        if (!isSuperadmin || item.is_superadmin) return;
+        router.post(`/web/users/${item.id}/web-access`, {}, { preserveScroll: true });
+    }
 
     function applyFilters(page = 1) {
         router.get(
@@ -117,7 +127,7 @@
                             type="text"
                             bind:value={q}
                             oninput={onSearchInput}
-                            placeholder="Cari nama, username, NIK, atau email..."
+                            placeholder="Cari username (persis)..."
                             class="w-full h-9 rounded-full border border-zinc-200 bg-white px-4 text-xs text-zinc-800 placeholder:text-zinc-400 focus:outline-none focus:border-emerald-600"
                         />
                     </div>
@@ -222,6 +232,26 @@
                 <td class="px-4 py-3.5 text-xs text-zinc-600">
                     <div>{item.mobile_number || "-"}</div>
                     <div class="text-[11px] text-zinc-400">{item.email || "-"}</div>
+                </td>
+                <td class="px-4 py-3.5">
+                    {#if item.is_superadmin}
+                        <Badge variant="success">Auto (SUPERADMIN)</Badge>
+                    {:else if isSuperadmin}
+                        <button
+                            type="button"
+                            onclick={(e) => toggleWebAccess(item, e)}
+                            title="Klik untuk ubah akses login web"
+                            class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors {item.web_access_enabled
+                                ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                : 'border-zinc-200 bg-zinc-100 text-zinc-600 hover:bg-zinc-200'}"
+                        >
+                            {item.web_access_enabled ? "Diizinkan" : "Ditolak"}
+                        </button>
+                    {:else}
+                        <Badge variant={item.web_access_enabled ? "success" : "default"}>
+                            {item.web_access_enabled ? "Diizinkan" : "Ditolak"}
+                        </Badge>
+                    {/if}
                 </td>
                 <td class="px-4 py-3.5">
                     <Badge variant={item.status === "active" ? "success" : "danger"}>

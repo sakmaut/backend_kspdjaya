@@ -1,8 +1,10 @@
 <script>
-    import { router } from "@inertiajs/svelte";
+    import { page, router, useForm } from "@inertiajs/svelte";
     import { untrack } from "svelte";
     import SidebarLayout from "../../../Components/SidebarLayout.svelte";
     import Button from "../../../Components/Button.svelte";
+    import Card from "../../../Components/Card.svelte";
+    import Input from "../../../Components/Input.svelte";
     import Select from "../../../Components/Select.svelte";
     import DataTable from "../../../Components/DataTable.svelte";
 
@@ -80,6 +82,27 @@
         fetchOrders(1);
     }
 
+    let crApiStatus = $derived(page.props.crApiStatus ?? { connected: false, expires_at: null });
+    let flash = $derived(page.props.flash ?? {});
+    let showApiLoginModal = $state(false);
+    const apiLoginForm = useForm({ username: "", password: "" });
+
+    function submitApiLogin(e) {
+        e.preventDefault();
+        apiLoginForm.post("/web/cr-api/login", {
+            onSuccess: () => {
+                showApiLoginModal = false;
+                apiLoginForm.reset("password");
+            },
+        });
+    }
+
+    function deleteOrder(item, e) {
+        e?.stopPropagation();
+        if (!confirm(`Hapus order ${item.order_number}?`)) return;
+        router.delete(`/monitoring/orders/${item.id}`, { preserveScroll: true });
+    }
+
     function goDetail(orderId) {
         const params = buildParams(pagination.current_page || 1);
         router.get(`/monitoring/orders/${orderId}`, params);
@@ -146,10 +169,37 @@
                     Monitoring pengajuan order, progres survei, kelengkapan dokumen, dan riwayat pinjaman customer.
                 </p>
             </div>
-            <div class="text-xs text-zinc-500">
-                Total: <span class="font-semibold text-zinc-800">{pagination.total || 0}</span> order
+            <div class="flex flex-wrap items-center gap-2">
+                <button
+                    type="button"
+                    onclick={() => (showApiLoginModal = true)}
+                    class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors {crApiStatus.connected
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                        : 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'}"
+                >
+                    <span class="h-1.5 w-1.5 rounded-full {crApiStatus.connected ? 'bg-emerald-500' : 'bg-amber-500'}"></span>
+                    {crApiStatus.connected ? "CR API Terhubung" : "Login CR API"}
+                </button>
+                <span class="text-xs text-zinc-500">
+                    Total: <span class="font-semibold text-zinc-800">{pagination.total || 0}</span> order
+                </span>
+                <Button size="sm" onclick={() => router.visit("/monitoring/orders/create")}>
+                    + Tambah Order
+                </Button>
             </div>
         </div>
+
+        {#if flash?.success}
+            <div class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+                {flash.success}
+            </div>
+        {/if}
+
+        {#if flash?.error}
+            <div class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+                {flash.error}
+            </div>
+        {/if}
 
         <DataTable
             {columns}
@@ -295,16 +345,35 @@
                 </td>
                 <td class="px-4 py-3.5 text-zinc-500 whitespace-nowrap">{formatDate(item.last_updated)}</td>
                 <td class="px-4 py-3.5 text-center whitespace-nowrap">
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        onclick={(e) => {
-                            e.stopPropagation();
-                            goDetail(item.id);
-                        }}
-                    >
-                        Detail
-                    </Button>
+                    <div class="inline-flex items-center gap-1.5">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onclick={(e) => {
+                                e.stopPropagation();
+                                goDetail(item.id);
+                            }}
+                        >
+                            Detail
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onclick={(e) => {
+                                e.stopPropagation();
+                                router.visit(`/monitoring/orders/${item.id}/edit`);
+                            }}
+                        >
+                            Edit
+                        </Button>
+                        <Button
+                            variant="destructive"
+                            size="sm"
+                            onclick={(e) => deleteOrder(item, e)}
+                        >
+                            Hapus
+                        </Button>
+                    </div>
                 </td>
             {/snippet}
 
@@ -332,4 +401,34 @@
             {/snippet}
         </DataTable>
     </div>
+
+    {#if showApiLoginModal}
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/50 p-4" role="dialog" aria-modal="true">
+            <Card class="w-full max-w-sm p-6">
+                <h2 class="text-base font-semibold text-zinc-950">Login CR_Application API</h2>
+                <p class="mt-1 text-xs text-zinc-500">
+                    Token dikelola aman di session server dan tidak dikirim ke browser.
+                </p>
+                <form onsubmit={submitApiLogin} class="mt-4 space-y-3">
+                    <div class="space-y-1">
+                        <label for="cr_api_user" class="block text-xs font-medium text-zinc-700">Username</label>
+                        <Input id="cr_api_user" bind:value={apiLoginForm.username} required placeholder="Username API" />
+                    </div>
+                    <div class="space-y-1">
+                        <label for="cr_api_pass" class="block text-xs font-medium text-zinc-700">Password</label>
+                        <Input id="cr_api_pass" type="password" bind:value={apiLoginForm.password} required placeholder="••••••••" />
+                    </div>
+                    {#if apiLoginForm.errors.cr_api}
+                        <p class="text-xs text-rose-600">{apiLoginForm.errors.cr_api}</p>
+                    {/if}
+                    <div class="flex justify-end gap-2 pt-2">
+                        <Button variant="outline" size="sm" onclick={() => (showApiLoginModal = false)}>Batal</Button>
+                        <Button type="submit" size="sm" disabled={apiLoginForm.processing}>
+                            {apiLoginForm.processing ? "Menghubungkan..." : "Login API"}
+                        </Button>
+                    </div>
+                </form>
+            </Card>
+        </div>
+    {/if}
 </SidebarLayout>

@@ -77,6 +77,7 @@ class OrderMonitoringService
         $dateTo = trim((string) ($filters['date_to'] ?? ''));
 
         $query = M_CrApplication::query()
+            ->whereNull('DELETED_AT')
             ->select([
                 'ID',
                 'CR_SURVEY_ID',
@@ -94,13 +95,12 @@ class OrderMonitoringService
                 'MOD_DATE',
             ])
             ->with([
-                'cr_survey:id,branch_id,visit_date,nama,ktp,plafond,created_by,created_at,updated_at',
-                'cr_survey.branch:ID,NAME',
+                'cr_survey:id,branch_id,nama,ktp,plafond,created_by,created_at,updated_at',
                 'cr_survey.survey_approval:ID,CR_SURVEY_ID,ONCHARGE_APPRVL,ONCHARGE_TIME,APPROVAL_RESULT',
                 'cr_personal:ID,APPLICATION_ID,NAME,ID_NUMBER',
-                'cr_oder:ID,APPLICATION_ID,ORDER_STATUS,ORDER_TANGGAL,TITLE',
+                'cr_oder:ID,APPLICATION_ID,ORDER_STATUS,TITLE',
                 'approval:id,cr_application_id,application_result,cr_application_kapos_time,cr_application_ho_time',
-                'credit:ID,ORDER_NUMBER,LOAN_NUMBER,STATUS_REC,STATUS,CREATED_AT,MOD_DATE',
+                'credit:ID,ORDER_NUMBER,STATUS_REC,CREATED_AT,MOD_DATE',
             ])
             ->when($allowedBranches !== null, fn ($q) => $q->whereIn('BRANCH', $allowedBranches))
             ->when($branchId !== '', fn ($q) => $q->where('BRANCH', $branchId))
@@ -182,7 +182,7 @@ class OrderMonitoringService
                 'nik_masked' => $this->maskString($rawNik, 4, 4),
                 'product_type' => $app->CREDIT_TYPE ?? $order?->TITLE ?? '-',
                 'submission_amount' => (float) ($app->SUBMISSION_VALUE ?? $survey?->plafond ?? 0),
-                'branch_name' => $survey?->branch?->NAME ?? ($branches[$app->BRANCH] ?? '-'),
+                'branch_name' => $branches[$survey?->branch_id ?? $app->BRANCH] ?? '-',
                 'surveyor_name' => $surveyorId ? ($surveyors[$surveyorId] ?? $surveyorId) : '-',
                 'survey_status' => strtoupper((string) $surveyStatusText),
                 'order_status' => strtoupper((string) $orderStatusText),

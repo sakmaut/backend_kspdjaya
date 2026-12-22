@@ -13,7 +13,8 @@ class OrderMonitoringController extends Controller
 {
     public function __construct(
         private readonly OrderMonitoringService $service,
-        private readonly OrderMonitoringPolicy $policy
+        private readonly OrderMonitoringPolicy $policy,
+        private readonly OrderCrudService $crudService
     ) {
     }
 
@@ -149,5 +150,88 @@ class OrderMonitoringController extends Controller
         );
 
         return back()->with('success', "Status order berhasil diturunkan ke {$selected['label']}.");
+    }
+
+    public function create(Request $request): Response
+    {
+        abort_unless($this->policy->viewAny($request), 403);
+        $allowedBranches = $this->policy->allowedBranchIds($request);
+
+        return Inertia::render('Monitoring/Orders/Form', [
+            'mode' => 'create',
+            'order' => null,
+            'options' => $this->crudService->getFormOptions($allowedBranches),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        abort_unless($this->policy->viewAny($request), 403);
+
+        $validated = $this->crudService->validatePayload($request);
+        $actor = (string) ($request->user()?->id ?? $request->session()->get('web_auth_user', 'WEB_ADMIN'));
+        $app = $this->crudService->createOrder($validated, $actor);
+
+        return redirect()
+            ->route('web.monitoring.orders.show', ['order' => $app->ID])
+            ->with('success', "Order {$app->ORDER_NUMBER} berhasil ditambahkan.");
+    }
+
+    public function edit(Request $request, string $order): Response
+    {
+        $orderAuth = $this->service->findOrderForAuth($order);
+        abort_if(!$orderAuth, 404, 'Order tidak ditemukan.');
+        abort_unless($this->policy->view($request, $orderAuth->BRANCH), 403);
+
+        $formOrder = $this->crudService->getOrderForEdit($orderAuth->ID);
+        abort_if(!$formOrder, 404, 'Order tidak ditemukan.');
+
+        $allowedBranches = $this->policy->allowedBranchIds($request);
+
+        return Inertia::render('Monitoring/Orders/Form', [
+            'mode' => 'edit',
+            'order' => $formOrder,
+            'options' => $this->crudService->getFormOptions($allowedBranches),
+        ]);
+    }
+
+    public function update(Request $request, string $order): RedirectResponse
+    {
+        $orderAuth = $this->service->findOrderForAuth($order);
+        abort_if(!$orderAuth, 404, 'Order tidak ditemukan.');
+        abort_unless($this->policy->view($request, $orderAuth->BRANCH), 403);
+
+        $validated = $this->crudService->validatePayload($request, $orderAuth->ID);
+        $actor = (string) ($request->user()?->id ?? $request->session()->get('web_auth_user', 'WEB_ADMIN'));
+
+        $app = $this->crudService->updateOrder(
+            $orderAuth->ID,
+            $validated,
+            $actor,
+            $this->policy->cacheScopeKey($request)
+        );
+
+        return redirect()
+            ->route('web.monitoring.orders.show', ['order' => $app->ID])
+            ->with('success', "Order {$app->ORDER_NUMBER} berhasil diperbarui.");
+    }
+
+    public function destroy(Request $request, string $order): RedirectResponse
+    {
+        $orderAuth = $this->service->findOrderForAuth($order);
+        abort_if(!$orderAuth, 404, 'Order tidak ditemukan.');
+        abort_unless($this->policy->view($request, $orderAuth->BRANCH), 403);
+
+        $actor = (string) ($request->user()?->id ?? $request->session()->get('web_auth_user', 'WEB_ADMIN'));
+
+        $this->crudService->deleteOrder(
+            $orderAuth->ID,
+            $actor,
+            $this->policy->cacheScopeKey($request)
+        );
+
+        return redirect()
+            ->route('web.monitoring.orders.index')
+            ->with('success', "Order {$orderAuth->ORDER_NUMBER} berhasil dihapus.");
     }
 }

@@ -31,4 +31,11 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'cr_application_api' => [
+        'base_url' => env('CR_API_BASE_URL', ''),
+        'login_endpoint' => env('CR_API_LOGIN_ENDPOINT', '/auth/login'),
+        'logout_endpoint' => env('CR_API_LOGOUT_ENDPOINT', '/auth/logout'),
+        'timeout' => (int) env('CR_API_TIMEOUT', 15),
+    ],
+
 ];
