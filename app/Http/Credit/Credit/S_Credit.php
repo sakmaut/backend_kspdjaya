@@ -632,7 +632,7 @@ class S_Credit
                 $branchName,
                 $type,
                 $nominal,
-                "{$kode} pinjaman {$loanNumber} A.N {$customerName}",
+                "Biaya Promo Pinjaman {$loanNumber} a.n. {$customerName}",
                 $request->user()->id
             );
         }
