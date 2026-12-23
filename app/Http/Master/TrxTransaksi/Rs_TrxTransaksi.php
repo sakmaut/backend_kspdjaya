@@ -17,7 +17,10 @@ class Rs_TrxTransaksi extends JsonResource
             'Type'        => $this->type,
             'Value'       => (float) $this->value,
             'Descr'       => $this->descr,
-            'CreatedBy'   => strtoupper($this->user?->fullname ?? $this->created_by),
+            'CreatedBy'   => strtoupper(
+                ($this->user?->fullname ?? $this->created_by)
+                . ' (' . ($this->branch_name ?? '-') . ')'
+            ),
             'CreatedAt'   => $this->created_at,
         ];
     }
