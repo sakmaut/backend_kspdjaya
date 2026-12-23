@@ -597,22 +597,31 @@ class S_Credit
         $branchCode = $data->branch?->CODE_NUMBER ?? '';
         $interestFee = (float) ($data->INSTALLMENT ?? 0);
 
-        $scheme = $this->rateRanges
-            ->findFeeByKode(
-                'bunga_menurun',
-                (float) $data->SUBMISSION_VALUE,
-                (int) $data->TENOR,
-                'ADMIN_PROSES'
-            )
-            ->first()
-            ?->schemes
-            ->first();
+        $plafond = (float) $data->SUBMISSION_VALUE;
+        $tenor = (int) $data->TENOR + 1;
 
-        if (!$scheme) {
+        $ranges = $this->rateRanges->findFeeByKode('bunga_menurun', $plafond, $tenor, 'ADMIN_PROSES');
+
+        if ($ranges->isEmpty()) {
             throw new Exception("Fee ADMIN_PROSES tidak ditemukan untuk plafon dan tenor ini", 422);
         }
 
-        $processFee = (float) $scheme->fees->sum('nominal');
+        if ($ranges->count() > 1) {
+            $daftar = $ranges
+                ->map(fn($range) => number_format($range->min_nominal, 0, ',', '.')
+                    . ' - ' . ($range->max_nominal === null
+                        ? 'tanpa batas'
+                        : number_format($range->max_nominal, 0, ',', '.')))
+                ->implode('; ');
+
+            throw new Exception(
+                "Range rate bunga menurun tumpang tindih untuk plafon "
+                    . number_format($plafond, 0, ',', '.') . ": {$daftar}. Perbaiki master rate.",
+                422
+            );
+        }
+
+        $processFee = (float) $ranges->first()->schemes->first()->fees->sum('nominal');
 
         $this->repository->createAutoPaymentBungaMenurun([
             'ID' => $uid,
