@@ -56,34 +56,67 @@ class S_MsRateRanges
         return $range;
     }
 
+    // public function create($request)
+    // {
+    //     $data   = $request->validated();
+    //     $userId = $request->user()->id ?? 'SYSTEM';
+
+    //     return DB::transaction(function () use ($data, $userId) {
+    //         $min      = $data['MinNominal'];
+    //         $max      = $data['MaxNominal'] ?? null;
+    //         $kategori = strtolower($data['Kategori']);
+    //         $tenor = $kategori === 'bunga_menurun'
+    //             ? (($data['Tenor'] ?? 0) - 1)
+    //             : ($data['Tenor'] ?? 0);
+
+    //         if ($this->schemeRepository->existsDuplicate($kategori, $min, $max, $tenor)) {
+    //             $this->reject("Data {$kategori} dengan rentang dan tenor {$tenor} sudah ada");
+    //         }
+
+    //         $range = $this->repository->firstOrCreate(
+    //             [
+    //                 'kategori'    => $kategori,
+    //                 'min_nominal' => $min,
+    //                 'max_nominal' => $max,
+    //             ],
+    //             [
+    //                 'is_active'  => true,
+    //                 'created_by' => $userId,
+    //             ]
+    //         );
+
+    //         $scheme = $this->schemeRepository->store([
+    //             'ms_rate_range_id' => $range->id,
+    //             'tenor'            => $tenor,
+    //             'bunga'            => $data['Bunga'] ?? $data['FlatRate'] ?? 0,
+    //             'period'           => $data['Periode'] ?? 0,
+    //             'is_active'        => true,
+    //         ]);
+
+    //         $this->storeFees($scheme->id, $data['Parameter']);
+
+    //         return $this->findById($range->id);
+    //     });
+    // }
+
     public function create($request)
     {
         $data   = $request->validated();
         $userId = $request->user()->id ?? 'SYSTEM';
 
         return DB::transaction(function () use ($data, $userId) {
-            $min      = $data['MinNominal'];
-            $max      = $data['MaxNominal'] ?? null;
             $kategori = strtolower($data['Kategori']);
-            $tenor = $kategori === 'bunga_menurun'
+            $tenor    = $kategori === 'bunga_menurun'
                 ? (($data['Tenor'] ?? 0) - 1)
                 : ($data['Tenor'] ?? 0);
 
-            if ($this->schemeRepository->existsDuplicate($kategori, $min, $max, $tenor)) {
-                $this->reject("Data {$kategori} dengan rentang dan tenor {$tenor} sudah ada");
-            }
-
-            $range = $this->repository->firstOrCreate(
-                [
-                    'kategori'    => $kategori,
-                    'min_nominal' => $min,
-                    'max_nominal' => $max,
-                ],
-                [
-                    'is_active'  => true,
-                    'created_by' => $userId,
-                ]
-            );
+            $range = $this->repository->store([
+                'kategori'    => $kategori,
+                'min_nominal' => $data['MinNominal'],
+                'max_nominal' => $data['MaxNominal'] ?? null,
+                'is_active'   => true,
+                'created_by'  => $userId,
+            ]);
 
             $scheme = $this->schemeRepository->store([
                 'ms_rate_range_id' => $range->id,
@@ -99,6 +132,68 @@ class S_MsRateRanges
         });
     }
 
+    // public function update($request, string $id)
+    // {
+    //     $data   = $request->validated();
+    //     $userId = $request->user()->id ?? 'SYSTEM';
+
+    //     return DB::transaction(function () use ($data, $id, $userId) {
+    //         $range   = $this->findById($id);
+    //         $schemes = $this->schemeRepository->findByRangeId($id);
+
+    //         $scheme = !empty($data['SchemeId'])
+    //             ? $schemes->firstWhere('id', $data['SchemeId'])
+    //             : $schemes->firstWhere('tenor', $data['Tenor']);
+
+    //         if (!empty($data['SchemeId']) && !$scheme) {
+    //             $this->reject('Scheme tidak ditemukan pada rentang ini');
+    //         }
+
+    //         $kategori = strtolower($data['Kategori']);
+    //         $min      = $data['MinNominal'];
+    //         $max      = array_key_exists('MaxNominal', $data) ? $data['MaxNominal'] : $range->max_nominal;
+
+    //         $otherSchemes = $schemes->reject(fn($item) => $scheme && $item->id === $scheme->id);
+
+    //         if ($otherSchemes->contains('tenor', $data['Tenor'])) {
+    //             $this->reject("Tenor {$data['Tenor']} sudah ada untuk rentang ini");
+    //         }
+
+    //         $tenors = $otherSchemes->pluck('tenor')->push($data['Tenor'])->all();
+
+    //         if ($this->schemeRepository->existsInOtherRange($id, $kategori, $min, $max, $tenors)) {
+    //             $this->reject("Data {$kategori} dengan rentang dan tenor tersebut sudah ada");
+    //         }
+
+    //         $this->repository->update($range, [
+    //             'kategori'    => $kategori,
+    //             'min_nominal' => $min,
+    //             'max_nominal' => $max,
+    //             'is_active'   => $data['IsActive'] ?? $range->is_active,
+    //             'updated_by'  => $userId,
+    //             'updated_at'  => Carbon::now('Asia/Jakarta'),
+    //         ]);
+
+    //         $schemeData = [
+    //             'tenor'     => $data['Tenor'],
+    //             'bunga'     => $data['FlatRate'] ?? $scheme->bunga ?? 0,
+    //             'period'    => $data['Periode'] ?? $scheme->period ?? 0,
+    //             'is_active' => $data['IsActive'] ?? $scheme->is_active ?? true,
+    //         ];
+
+    //         if ($scheme) {
+    //             $this->schemeRepository->update($scheme, $schemeData);
+    //         } else {
+    //             $scheme = $this->schemeRepository->store($schemeData + ['ms_rate_range_id' => $id]);
+    //         }
+
+    //         $this->schemeFeeRepository->deleteBySchemeId($scheme->id);
+    //         $this->storeFees($scheme->id, $data['Parameter']);
+
+    //         return $this->findById($id);
+    //     });
+    // }
+
     public function update($request, string $id)
     {
         $data   = $request->validated();
@@ -108,51 +203,32 @@ class S_MsRateRanges
             $range   = $this->findById($id);
             $schemes = $this->schemeRepository->findByRangeId($id);
 
-            $scheme = !empty($data['SchemeId'])
-                ? $schemes->firstWhere('id', $data['SchemeId'])
-                : $schemes->firstWhere('tenor', $data['Tenor']);
-
-            if (!empty($data['SchemeId']) && !$scheme) {
-                $this->reject('Scheme tidak ditemukan pada rentang ini');
+            // pakai SchemeId; kalau tidak dikirim, hanya boleh jika scheme-nya cuma satu
+            if (!empty($data['SchemeId'])) {
+                $scheme = $schemes->firstWhere('id', $data['SchemeId']);
+            } else {
+                $scheme = $schemes->count() === 1 ? $schemes->first() : null;
             }
 
-            $kategori = strtolower($data['Kategori']);
-            $min      = $data['MinNominal'];
-            $max      = array_key_exists('MaxNominal', $data) ? $data['MaxNominal'] : $range->max_nominal;
-
-            $otherSchemes = $schemes->reject(fn($item) => $scheme && $item->id === $scheme->id);
-
-            if ($otherSchemes->contains('tenor', $data['Tenor'])) {
-                $this->reject("Tenor {$data['Tenor']} sudah ada untuk rentang ini");
-            }
-
-            $tenors = $otherSchemes->pluck('tenor')->push($data['Tenor'])->all();
-
-            if ($this->schemeRepository->existsInOtherRange($id, $kategori, $min, $max, $tenors)) {
-                $this->reject("Data {$kategori} dengan rentang dan tenor tersebut sudah ada");
+            if (!$scheme) {
+                $this->reject('Scheme tidak ditemukan pada rentang ini, kirim SchemeId yang benar');
             }
 
             $this->repository->update($range, [
-                'kategori'    => $kategori,
-                'min_nominal' => $min,
-                'max_nominal' => $max,
+                'kategori'    => strtolower($data['Kategori']),
+                'min_nominal' => $data['MinNominal'],
+                'max_nominal' => array_key_exists('MaxNominal', $data) ? $data['MaxNominal'] : $range->max_nominal,
                 'is_active'   => $data['IsActive'] ?? $range->is_active,
                 'updated_by'  => $userId,
                 'updated_at'  => Carbon::now('Asia/Jakarta'),
             ]);
 
-            $schemeData = [
+            $this->schemeRepository->update($scheme, [
                 'tenor'     => $data['Tenor'],
-                'bunga'     => $data['FlatRate'] ?? $scheme->bunga ?? 0,
+                'bunga'     => $data['Bunga'] ?? $data['FlatRate'] ?? $scheme->bunga ?? 0,
                 'period'    => $data['Periode'] ?? $scheme->period ?? 0,
                 'is_active' => $data['IsActive'] ?? $scheme->is_active ?? true,
-            ];
-
-            if ($scheme) {
-                $this->schemeRepository->update($scheme, $schemeData);
-            } else {
-                $scheme = $this->schemeRepository->store($schemeData + ['ms_rate_range_id' => $id]);
-            }
+            ]);
 
             $this->schemeFeeRepository->deleteBySchemeId($scheme->id);
             $this->storeFees($scheme->id, $data['Parameter']);
