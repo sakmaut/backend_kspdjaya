@@ -598,7 +598,7 @@ class S_Credit
         $interestFee = (float) ($data->INSTALLMENT ?? 0);
 
         $plafond = (float) $data->SUBMISSION_VALUE;
-        $tenor = (int) $data->TENOR + 1;
+        $tenor = (int) $data->TENOR;
 
         $ranges = $this->rateRanges->findFeeByKode('bunga_menurun', $plafond, $tenor, 'ADMIN_PROSES');
 
