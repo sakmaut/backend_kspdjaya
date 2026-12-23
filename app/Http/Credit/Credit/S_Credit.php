@@ -22,14 +22,26 @@ class S_Credit
 {
     private const SALDO_FEES = [
         'bulanan' => [
-            'PROMO_FEE'   => 'IN'
+            'PROMO_FEE'   => 'IN',
+            'DANA_PROGRAM' => 'IN',
+            'SUPPORT_DIVISI' => 'IN'
         ],
         'musiman' => [
-            'PROMO_FEE'   => 'IN'
+            'PROMO_FEE'   => 'IN',
+            'DANA_PROGRAM' => 'IN',
+            'SUPPORT_DIVISI' => 'IN'
         ],
         'bunga_menurun' => [
             'PROMO_FEE'    => 'IN',
+            'DANA_PROGRAM' => 'IN',
+            'SUPPORT_DIVISI' => 'IN'
         ],
+    ];
+
+    private const SALDO_FEE_LABELS = [
+        'PROMO_FEE'      => 'Biaya Promo',
+        'DANA_PROGRAM'   => 'Dana Program',
+        'SUPPORT_DIVISI' => 'Support Divisi',
     ];
 
     public function __construct(
@@ -627,12 +639,14 @@ class S_Credit
                 continue;
             }
 
+            $label = self::SALDO_FEE_LABELS[$kode] ?? $kode;
+
             $this->trxTransaksi->post(
                 $branchId,
                 $branchName,
                 $type,
                 $nominal,
-                "Biaya Promo Pinjaman {$loanNumber} a.n. {$customerName}",
+                "{$label} Pinjaman {$loanNumber} a.n. {$customerName}",
                 $request->user()->id
             );
         }
