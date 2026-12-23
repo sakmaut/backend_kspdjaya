@@ -601,7 +601,7 @@ class S_Credit
             ->findFeeByKode(
                 'bunga_menurun',
                 (float) $data->SUBMISSION_VALUE,
-                (int) $data->TENOR + 1,
+                (int) $data->TENOR,
                 'ADMIN_PROSES'
             )
             ->first()
@@ -609,7 +609,7 @@ class S_Credit
             ->first();
 
         if (!$scheme) {
-            throw new Exception("Fee INPUT_ADMIN_SYSTEM tidak ditemukan untuk plafon dan tenor ini", 422);
+            throw new Exception("Fee ADMIN_PROSES tidak ditemukan untuk plafon dan tenor ini", 422);
         }
 
         $processFee = (float) $scheme->fees->sum('nominal');
