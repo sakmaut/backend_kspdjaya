@@ -72,6 +72,11 @@ class M_CrApplication extends Model
         });
     }
 
+    public function branch()
+    {
+        return $this->belongsTo(M_Branch::class, 'BRANCH', 'ID');
+    }
+
     public function getKaposByBranch()
     {
         return $this->belongsTo(M_Branch::class, 'BRANCH', 'ID')->limit(1);

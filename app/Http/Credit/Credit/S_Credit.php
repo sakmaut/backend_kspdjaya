@@ -594,9 +594,25 @@ class S_Credit
     private function createBungaMenurunAutoPayment(Request $request, M_CrApplication $data, ?object $crPersonal, string $loanNumber): void
     {
         $uid = Uuid::uuid7()->toString();
-        $branchCode = $this->repository->findBranch($data->BRANCH)->CODE_NUMBER ?? '';
+        $branchCode = $data->branch?->CODE_NUMBER ?? '';
         $interestFee = (float) ($data->INSTALLMENT ?? 0);
-        $processFee = (float) ($data->TOTAL_ADMIN ?? 0);
+
+        $scheme = $this->rateRanges
+            ->findFeeByKode(
+                'bunga_menurun',
+                (float) $data->SUBMISSION_VALUE,
+                (int) $data->TENOR + 1,
+                'ADMIN_PROSES'
+            )
+            ->first()
+            ?->schemes
+            ->first();
+
+        if (!$scheme) {
+            throw new Exception("Fee INPUT_ADMIN_SYSTEM tidak ditemukan untuk plafon dan tenor ini", 422);
+        }
+
+        $processFee = (float) $scheme->fees->sum('nominal');
 
         $this->repository->createAutoPaymentBungaMenurun([
             'ID' => $uid,
@@ -617,6 +633,32 @@ class S_Credit
         ], $interestFee, $processFee);
     }
 
+    // private function createBungaMenurunAutoPayment(Request $request, M_CrApplication $data, ?object $crPersonal, string $loanNumber): void
+    // {
+    //     $uid = Uuid::uuid7()->toString();
+    //     $branchCode = $this->repository->findBranch($data->BRANCH)->CODE_NUMBER ?? '';
+    //     $interestFee = (float) ($data->INSTALLMENT ?? 0);
+    //     $processFee = (float) ($data->TOTAL_ADMIN ?? 0);
+
+    //     $this->repository->createAutoPaymentBungaMenurun([
+    //         'ID' => $uid,
+    //         'ACC_KEY' => 'bunga_menurun_fee',
+    //         'STTS_RCRD' => 'PAID',
+    //         'INVOICE' => 'AUTO-PAYMENT',
+    //         'ACC_NUM' => $crPersonal->NAME ?? '',
+    //         'PAYMENT_METHOD' => 'cash',
+    //         'BRANCH' => $branchCode,
+    //         'LOAN_NUM' => $loanNumber,
+    //         'VALUE_DATE' => null,
+    //         'ENTRY_DATE' => now(),
+    //         'TITLE' => 'Fee Bunga Menurun',
+    //         'ORIGINAL_AMOUNT' => $interestFee + $processFee,
+    //         'USER_ID' => $request->user()->id,
+    //         'AUTH_BY' => $request->user()->fullname ?? '',
+    //         'AUTH_DATE' => now(),
+    //     ], $interestFee, $processFee);
+    // }
+
     private function postFeesToSaldo(Request $request, M_CrApplication $data, string $loanNumber)
     {
         $kategori = strtolower((string) $data->INSTALLMENT_TYPE);
@@ -629,7 +671,7 @@ class S_Credit
         $fees = $this->parseAllFee($data->ALL_FEE)->pluck('nominal', 'kode');
 
         $branchId     = (string) $data->BRANCH;
-        $branchName   = $this->repository->findBranch($branchId)->NAME ?? null;
+        $branchName   = $data->branch?->NAME ?? '';
         $customerName = strtoupper($data->cr_personal->NAME ?? '');
 
         foreach ($rules as $kode => $type) {
