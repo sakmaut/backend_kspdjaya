@@ -184,10 +184,10 @@ class R_MsRateRanges
     public function delete(M_MsRateRanges $range)
     {
         $range->schemes()->get()->each(function ($scheme) {
-            $scheme->fees()->delete();
-            $scheme->delete();
+            $scheme->fees()->delete();   
+            $scheme->delete();   
         });
 
-        return $range->delete();
+        return true;
     }
 }

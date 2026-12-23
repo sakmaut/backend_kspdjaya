@@ -164,7 +164,9 @@ class S_MsRateRanges
     public function delete(string $id)
     {
         return DB::transaction(function () use ($id) {
-            $range = $this->findById($id);
+            $range = $this->repository->findById($id);
+
+            abort_if(!$range, 404, 'Data tidak ditemukan');
 
             return $this->repository->delete($range);
         });
