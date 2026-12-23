@@ -357,14 +357,12 @@ class S_MsRateRanges
         return DB::transaction(function () use ($rows, $userId) {
             $rangeKey = fn($kategori, $min, $max) => strtolower($kategori) . '|' . (float) $min . '|' . (float) $max;
 
-            // 1. hapus dulu range yang ada di file, beserta scheme dan fee-nya
-            $targets = collect($rows)->map(fn($row) => $rangeKey($row['jenis'], $row['min'], $row['max']));
+            // 1. kosongkan semua data rate (anak dulu, baru induk)
+            $rangeDihapus = DB::table('ms_rate_ranges')->count();
 
-            $oldRanges = $this->repository->getAll()->filter(
-                fn($range) => $targets->contains($rangeKey($range->kategori, $range->min_nominal, $range->max_nominal))
-            );
-
-            $oldRanges->each(fn($range) => $this->repository->delete($range));
+            DB::table('ms_rate_scheme_fees')->delete();
+            DB::table('ms_rate_schemes')->delete();
+            DB::table('ms_rate_ranges')->delete();
 
             // baris dobel (tenor sama, musiman: tenor + periode sama) pakai yang terakhir
             $uniqueRows = collect($rows)->reverse()->unique(fn($row) => implode('|', [
@@ -418,12 +416,12 @@ class S_MsRateRanges
             return [
                 'total_baris'   => count($rows),
                 'total_range'   => count($ranges),
-                'range_dihapus' => $oldRanges->count(),
+                'range_dihapus' => $rangeDihapus,
                 'scheme_baru'   => $created,
             ];
         });
     }
-
+    
     private function checkTotalAdmin(array $row, int $index): void
     {
         if (!isset($row['TOTAL_ADMIN'])) {
