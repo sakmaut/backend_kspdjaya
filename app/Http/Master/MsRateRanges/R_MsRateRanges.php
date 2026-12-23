@@ -51,6 +51,15 @@ class R_MsRateRanges
         return $this->baseQuery()->whereKey($id)->first();
     }
 
+    public function deleteScheme(string $schemeId)
+    {
+        $scheme = $this->model->schemes()->getRelated()->newQuery()->findOrFail($schemeId);
+
+        $scheme->fees()->delete();
+
+        return $scheme->delete();
+    }
+
     public function findByNominal(string $kategori, float $nominal)
     {
         return $this->baseQuery(true)
