@@ -126,6 +126,28 @@ class R_MsRateRanges
             ->get();
     }
 
+    public function getActiveForSchema()
+    {
+        return $this->model->query()
+            ->select($this->columns)
+            ->where('is_active', true)
+            ->whereHas('schemes', fn($q) => $q->where('is_active', true))
+            ->with([
+                'schemes' => fn($q) => $q
+                    ->select('id', 'ms_rate_range_id', 'tenor', 'period', 'bunga', 'is_active')
+                    ->where('is_active', true)
+                    ->withSum('fees as total_admin', 'nominal')
+                    ->with([
+                        'fees:id,ms_rate_scheme_id,fee_component_id,nominal',
+                        'fees.component:id,kode,nama',
+                    ])
+                    ->orderBy('tenor'),
+            ])
+            ->orderBy('kategori')
+            ->orderBy('min_nominal')
+            ->get();
+    }
+
     // public function findFeeNominals(string $kategori, float $nominal, int $tenor, array $kodes): array
     // {
     //     $scheme = $this->findFeeByKode($kategori, $nominal, $tenor, $kodes)->first()?->schemes->first();

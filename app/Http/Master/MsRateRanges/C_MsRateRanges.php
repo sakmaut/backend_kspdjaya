@@ -22,6 +22,11 @@ class C_MsRateRanges extends Controller
         return ApiResponse::run(fn() => Rs_MsRateRanges::collection($this->services->getAll()));
     }
 
+    public function schema()
+    {
+        return ApiResponse::run(fn() => Rs_MsRateRanges::collection($this->services->getAll()));
+    }
+
     public function show(string $id)
     {
         return ApiResponse::run(fn() => Rs_MsRateRanges::collection($this->services->getSchemes($id)));

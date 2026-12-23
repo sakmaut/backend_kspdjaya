@@ -52,6 +52,72 @@ class AdminFeeController extends Controller
         }
     }
 
+    public function GetSchemaAngsuran(Request $request)
+    {
+        try {
+            $step = 100000;
+            $keyAngsuran = 'angsuran';
+            $data = $this->rateRanges
+                ->getActiveForSchema()
+                ->groupBy(fn($range) => strtolower($range->kategori))
+                ->map(function ($ranges, $jenis) use ($step, $keyAngsuran) {
+                    $min = (float) $ranges->min('min_nominal');
+                    $max = (float) ($ranges->max('max_nominal') ?? $ranges->max('min_nominal'));
+                    $start = (int) max($step, ceil($min / $step) * $step);
+
+                    $tenors = $ranges
+                        ->flatMap(fn($range) => $range->schemes->pluck('tenor'))
+                        ->map(fn($tenor) => (int) $tenor)
+                        ->unique()
+                        ->sort()
+                        ->values();
+
+                    $rows = [];
+                    $gagal = [];
+
+                    for ($plafond = $start; $plafond <= $max; $plafond += $step) {
+                        $row = ['plafond' => $plafond];
+
+                        foreach ($tenors as $tenor) {
+                            $row[$tenor] = 0;
+                        }
+
+                        $matched = $ranges->filter(
+                            fn($range) => $plafond >= $range->min_nominal
+                                && ($range->max_nominal === null || $plafond <= $range->max_nominal)
+                        );
+
+                        foreach ($matched as $range) {
+                            foreach ($range->schemes as $scheme) {
+                                try {
+                                    $result = $this->formatSchemeResult($scheme, $jenis, (float) $plafond);
+                                    $row[(int) $scheme->tenor] = $result[$keyAngsuran];
+                                } catch (\DivisionByZeroError $e) {
+                                    $gagal[$scheme->id] = [
+                                        'scheme_id' => $scheme->id,
+                                        'tenor'     => $scheme->tenor,
+                                        'bunga'     => $scheme->bunga,
+                                    ];
+                                }
+                            }
+                        }
+
+                        $rows[] = $row;
+                    }
+
+                    return [
+                        'jenis_angsuran' => $jenis,
+                        'rows'           => $rows
+                    ];
+                })
+                ->values();
+
+            return response()->json($data, 200);
+        } catch (\Exception $e) {
+            return $this->log->logError($e, $request);
+        }
+    }
+
     public function fee(Request $request)
     {
         try {

@@ -1,0 +1,30 @@
+<?php
+
+namespace App\Http\Master\MsRateRanges;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+class Rs_MsRateRangeSchemas extends JsonResource
+{
+    public function toArray(Request $request): array
+    {
+        $range = $this->range;
+
+        return [
+            'Id'         => $range->id,
+            'SchemeId'   => $this->id,
+            'Kategori'   => strtoupper($range->kategori),
+            'Nominal' => (float) $range->min_nominal,
+            'Tenor'      => (int) $this->tenor,
+            'FlatRate'      => (float) $this->bunga,
+            'Parameter'  => $this->fees
+                ->filter(fn($fee) => $fee->component !== null)
+                ->map(fn($fee) => [
+                    'key'   => $fee->component->kode,
+                    'value' => (float) $fee->nominal,
+                ])
+                ->values(),
+        ];
+    }
+}
