@@ -621,7 +621,7 @@ class S_Credit
             );
         }
 
-        $processFee = (float) $ranges->first()->schemes->first()->fees->sum('nominal');
+        $processFee = (float) $ranges->first()->schemes->first()?->fees->first()?->nominal ?? 0;
 
         $this->repository->createAutoPaymentBungaMenurun([
             'ID' => $uid,
