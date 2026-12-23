@@ -356,6 +356,144 @@ class S_MsRateRanges
     //     });
     // }
 
+    // public function import($request)
+    // {
+    //     $rows = $request->input('data') ?? array_values($request->all());
+
+    //     $clean = fn($key) => strtolower(str_replace(['_', ' '], '', $key));
+
+    //     $known = [];
+    //     foreach (['jenis', 'min', 'max', 'tenor', 'periode', 'flate_rate', 'bunga', ...self::COMPONENTS] as $key) {
+    //         $known[$clean($key)] = $key;
+    //     }
+
+    //     $aliases = [
+    //         'kategori'   => 'jenis',
+    //         'minnominal' => 'min',
+    //         'maxnominal' => 'max',
+    //         'flatrate'   => 'flate_rate',
+    //     ];
+
+    //     $rows = array_map(function ($row) use ($clean, $known, $aliases) {
+    //         $result = [];
+
+    //         foreach ($row as $key => $value) {
+    //             $name = $clean($key);
+
+    //             if (is_string($value)) {
+    //                 $value = trim($value);
+    //                 $value = $value === '' ? null : $value;
+    //             }
+
+    //             // FlatRate sudah persen (25.38), sedangkan di bawah dikali 100
+    //             if ($name === 'flatrate' && is_numeric($value)) {
+    //                 $value = $value / 100;
+    //             }
+
+    //             $result[$aliases[$name] ?? $known[$name] ?? $key] = $value;
+    //         }
+
+    //         $result['jenis'] = strtolower($result['jenis'] ?? '');
+
+    //         // Periode 0 akan ditolak rule min:1
+    //         if (empty($result['periode'])) {
+    //             $result['periode'] = null;
+    //         }
+
+    //         if ($result['jenis'] === 'bunga_menurun') {
+    //             $result['bunga'] ??= $result['flate_rate'] ?? null;
+    //         }
+
+    //         return $result;
+    //     }, $rows);
+
+    //     $rules = [
+    //         'data'              => 'required|array|min:1',
+    //         'data.*.jenis'      => 'required|string',
+    //         'data.*.min'        => 'required|numeric|min:0',
+    //         'data.*.max'        => 'required|numeric|gte:data.*.min',
+    //         'data.*.tenor'      => 'required|integer|min:1',
+    //         'data.*.periode'    => 'nullable|integer|min:1',
+    //         'data.*.flate_rate' => 'required_unless:data.*.jenis,bunga_menurun|nullable|numeric|min:0',
+    //         'data.*.bunga'      => 'required_if:data.*.jenis,bunga_menurun|nullable|numeric|min:0',
+    //     ];
+
+    //     foreach (self::COMPONENTS as $kode) {
+    //         $rules["data.*.{$kode}"] = 'nullable|numeric|min:0';
+    //     }
+
+    //     Validator::make(['data' => $rows], $rules)->validate();
+
+    //     $userId = $request->user()->id ?? 'SYSTEM';
+
+    //     return DB::transaction(function () use ($rows, $userId) {
+    //         $rangeKey = fn($kategori, $min, $max) => strtolower($kategori) . '|' . (float) $min . '|' . (float) $max;
+
+    //         // 1. kosongkan semua data rate (anak dulu, baru induk)
+    //         $rangeDihapus = DB::table('ms_rate_ranges')->count();
+
+    //         DB::table('ms_rate_scheme_fees')->delete();
+    //         DB::table('ms_rate_schemes')->delete();
+    //         DB::table('ms_rate_ranges')->delete();
+
+    //         // baris dobel (tenor sama, musiman: tenor + periode sama) pakai yang terakhir
+    //         $uniqueRows = collect($rows)->reverse()->unique(fn($row) => implode('|', [
+    //             $rangeKey($row['jenis'], $row['min'], $row['max']),
+    //             (int) $row['tenor'],
+    //             $row['jenis'] === 'musiman' ? (int) ($row['periode'] ?: 1) : '',
+    //         ]))->reverse();
+
+    //         // 2. insert ulang
+    //         $ranges  = [];
+    //         $created = 0;
+
+    //         foreach ($uniqueRows as $i => $row) {
+    //             $this->checkTotalAdmin($row, $i);
+
+    //             $kategori = $row['jenis'];
+    //             $key      = $rangeKey($kategori, $row['min'], $row['max']);
+
+    //             $rate = $kategori === 'bunga_menurun'
+    //                 ? $row['bunga']
+    //                 : $row['flate_rate'];
+
+    //             $ranges[$key] ??= $this->repository->firstOrCreate(
+    //                 [
+    //                     'kategori'    => $kategori,
+    //                     'min_nominal' => $row['min'],
+    //                     'max_nominal' => $row['max'],
+    //                 ],
+    //                 [
+    //                     'is_active'  => true,
+    //                     'created_by' => $userId,
+    //                 ]
+    //             );
+
+    //             $scheme = $this->schemeRepository->store([
+    //                 'ms_rate_range_id' => $ranges[$key]->id,
+    //                 'tenor'            => $row['tenor'],
+    //                 'bunga'            => round((float) $rate * 100, 7),
+    //                 'period'           => (int) ($row['periode'] ?: 1),
+    //                 'is_active'        => true,
+    //             ]);
+
+    //             $created++;
+
+    //             $this->storeFees($scheme->id, array_map(
+    //                 fn($kode) => ['key' => $kode, 'value' => $row[$kode] ?? 0],
+    //                 self::COMPONENTS
+    //             ));
+    //         }
+
+    //         return [
+    //             'total_baris'   => count($rows),
+    //             'total_range'   => count($ranges),
+    //             'range_dihapus' => $rangeDihapus,
+    //             'scheme_baru'   => $created,
+    //         ];
+    //     });
+    // }
+
     public function import($request)
     {
         $rows = $request->input('data') ?? array_values($request->all());
@@ -427,8 +565,6 @@ class S_MsRateRanges
         $userId = $request->user()->id ?? 'SYSTEM';
 
         return DB::transaction(function () use ($rows, $userId) {
-            $rangeKey = fn($kategori, $min, $max) => strtolower($kategori) . '|' . (float) $min . '|' . (float) $max;
-
             // 1. kosongkan semua data rate (anak dulu, baru induk)
             $rangeDihapus = DB::table('ms_rate_ranges')->count();
 
@@ -436,41 +572,28 @@ class S_MsRateRanges
             DB::table('ms_rate_schemes')->delete();
             DB::table('ms_rate_ranges')->delete();
 
-            // baris dobel (tenor sama, musiman: tenor + periode sama) pakai yang terakhir
-            $uniqueRows = collect($rows)->reverse()->unique(fn($row) => implode('|', [
-                $rangeKey($row['jenis'], $row['min'], $row['max']),
-                (int) $row['tenor'],
-                $row['jenis'] === 'musiman' ? (int) ($row['periode'] ?: 1) : '',
-            ]))->reverse();
-
-            // 2. insert ulang
-            $ranges  = [];
+            // 2. insert ulang, satu baris = satu range baru
             $created = 0;
 
-            foreach ($uniqueRows as $i => $row) {
+            foreach ($rows as $i => $row) {
                 $this->checkTotalAdmin($row, $i);
 
                 $kategori = $row['jenis'];
-                $key      = $rangeKey($kategori, $row['min'], $row['max']);
-
-                $rate = $kategori === 'bunga_menurun'
+                $rate     = $kategori === 'bunga_menurun'
                     ? $row['bunga']
                     : $row['flate_rate'];
 
-                $ranges[$key] ??= $this->repository->firstOrCreate(
-                    [
-                        'kategori'    => $kategori,
-                        'min_nominal' => $row['min'],
-                        'max_nominal' => $row['max'],
-                    ],
-                    [
-                        'is_active'  => true,
-                        'created_by' => $userId,
-                    ]
-                );
+                $range = $this->repository->store([
+                    'kategori'    => $kategori,
+                    'min_nominal' => $row['min'],
+                    'max_nominal' => $row['max'],
+                    'is_active'   => true,
+                    'created_by'  => $userId,
+                    'created_at'  => Carbon::now('Asia/Jakarta'),
+                ]);
 
                 $scheme = $this->schemeRepository->store([
-                    'ms_rate_range_id' => $ranges[$key]->id,
+                    'ms_rate_range_id' => $range->id,
                     'tenor'            => $row['tenor'],
                     'bunga'            => round((float) $rate * 100, 7),
                     'period'           => (int) ($row['periode'] ?: 1),
@@ -487,7 +610,7 @@ class S_MsRateRanges
 
             return [
                 'total_baris'   => count($rows),
-                'total_range'   => count($ranges),
+                'total_range'   => $created,
                 'range_dihapus' => $rangeDihapus,
                 'scheme_baru'   => $created,
             ];
