@@ -157,20 +157,6 @@ class R_MsRateRanges
             ->get();
     }
 
-    // public function findFeeNominals(string $kategori, float $nominal, int $tenor, array $kodes): array
-    // {
-    //     $scheme = $this->findFeeByKode($kategori, $nominal, $tenor, $kodes)->first()?->schemes->first();
-
-    //     if (!$scheme) {
-    //         return [];
-    //     }
-
-    //     return $scheme->fees
-    //         ->filter(fn($fee) => $fee->component !== null)
-    //         ->mapWithKeys(fn($fee) => [$fee->component->kode => (float) $fee->nominal])
-    //         ->all();
-    // }
-
     public function firstOrCreate(array $attributes, array $values = [])
     {
         return $this->model->query()->firstOrCreate($attributes, $values);
@@ -192,11 +178,14 @@ class R_MsRateRanges
 
     public function delete(M_MsRateRanges $range)
     {
-        $range->schemes()->get()->each(function ($scheme) {
-            $scheme->fees()->delete();   
-            $scheme->delete();   
-        });
+        $schemeIds = $range->schemes()->pluck('id');
 
-        return true;
+        $this->model->fees()->getRelated()->newQuery()
+            ->whereIn('ms_rate_scheme_id', $schemeIds)
+            ->delete();
+
+        $range->schemes()->delete();
+
+        return $range->delete();
     }
 }

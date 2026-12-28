@@ -161,9 +161,11 @@ class S_MsRateRanges
         });
     }
 
-    public function delete(string $schemeId)
+    public function delete(string $id)
     {
-        return DB::transaction(fn() => $this->repository->deleteScheme($schemeId));
+        return DB::transaction(
+            fn() => $this->repository->delete($this->findById($id))
+        );
     }
 
     private function storeFees(string $schemeId, array $parameters): void
