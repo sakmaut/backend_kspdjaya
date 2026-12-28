@@ -682,6 +682,7 @@ class S_Credit
         $branchId     = (string) $data->BRANCH;
         $branchName   = $data->branch?->NAME ?? '';
         $customerName = strtoupper($data->cr_personal->NAME ?? '');
+        $tipeAngsuran = $data->INSTALLMENT_TYPE ?? '';
 
         foreach ($rules as $kode => $type) {
             $nominal = (float) ($fees[$kode] ?? 0);
@@ -698,7 +699,13 @@ class S_Credit
                 $type,
                 $nominal,
                 "{$label} Pinjaman {$loanNumber} a.n. {$customerName}",
-                $request->user()->id
+                $request->user()->id,
+                [
+                    'no_kontrak'    => $loanNumber,
+                    'nama_customer' => $customerName,
+                    'tipe_angsuran' => $tipeAngsuran,
+                    'ket_dana'      => str_replace('_', ' ', $kode),
+                ]
             );
         }
     }

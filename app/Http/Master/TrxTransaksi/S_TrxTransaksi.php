@@ -61,7 +61,13 @@ class S_TrxTransaksi
             $data['Type'],
             $data['Value'],
             $data['Descr'] ?? null,
-            $user->id
+            $user->id,
+            [
+                'no_kontrak'    => $data['NoKontrak'] ?? null,
+                'nama_customer' => $data['NamaCustomer'] ?? null,
+                'tipe_angsuran' => $data['TipeAngsuran'] ?? null,
+                'ket_dana'      => $data['KetDana'] ?? null,
+            ]
         );
     }
 
@@ -71,9 +77,10 @@ class S_TrxTransaksi
         string $type,
         string|float|int $value,
         ?string $descr,
-        string|int $userId
+        string|int $userId,
+        array $detail = []
     ): array {
-        return DB::transaction(function () use ($branchId, $branchName, $type, $value, $descr, $userId) {
+        return DB::transaction(function () use ($branchId, $branchName, $type, $value, $descr, $userId, $detail) {
             $now   = Carbon::now('Asia/Jakarta');
             $value = (string) $value;
 
@@ -103,14 +110,18 @@ class S_TrxTransaksi
             ]);
 
             $trx = $this->repository->store([
-                'branch_id'    => $branchId,
-                'branch_name'  => $branchName,
-                'no_transaksi' => $this->generateNo($now),
-                'type'         => $type,
-                'value'        => $value,
-                'descr'        => $descr,
-                'created_by'   => $userId,
-                'created_at'   => $now,
+                'branch_id'     => $branchId,
+                'branch_name'   => $branchName ?? $saldo->branch_name,
+                'no_transaksi'  => $this->generateNo($now),
+                'no_kontrak'    => $detail['no_kontrak'] ?? null,
+                'nama_customer' => $detail['nama_customer'] ?? null,
+                'tipe_angsuran' => $detail['tipe_angsuran'] ?? null,
+                'ket_dana'      => $detail['ket_dana'] ?? null,
+                'type'          => $type,
+                'value'         => $value,
+                'descr'         => $descr,
+                'created_by'    => $userId,
+                'created_at'    => $now,
             ]);
 
             return [
