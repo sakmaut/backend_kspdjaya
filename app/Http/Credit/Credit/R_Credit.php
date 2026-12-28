@@ -329,6 +329,7 @@ class R_Credit
         }
 
         $rows = array_map(fn ($res) => [
+            'ID'            => Uuid::uuid7()->toString(),
             'COLLATERAL_ID' => $collateralId,
             'TYPE' => $res->TYPE,
             'COUNTER_ID' => $res->COUNTER_ID,
