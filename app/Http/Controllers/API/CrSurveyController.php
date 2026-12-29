@@ -94,11 +94,15 @@ class CrSurveyController extends Controller
                 'id' => 'required|string|unique:cr_survey',
             ]);
 
-            $check_id_approval =  M_SurveyApproval::where('CR_SURVEY_ID', $request->id)->get();
-
-            if ($check_id_approval->isNotEmpty()) {
-                throw new Exception("Id Approval Is Exist", 404);
+            if (collect($request->jaminan)->isEmpty()) {
+                throw new Exception("Jaminan tidak boleh kosong", 422);
             }
+
+            // $check_id_approval =  M_SurveyApproval::where('CR_SURVEY_ID', $request->id)->get();
+
+            // if ($check_id_approval->isNotEmpty()) {
+            //     throw new Exception("Id Approval Is Exist", 404);
+            // }
 
             if (!empty($request->data_nasabah['dokumen_indentitas'])) {
                 foreach ($request->data_nasabah['dokumen_indentitas'] as $list) {
@@ -118,10 +122,7 @@ class CrSurveyController extends Controller
 
             $this->createCrSurvey($request);
             $this->createCrProspekApproval($request);
-
-            if (collect($request->jaminan)->isNotEmpty()) {
-                $this->insert_guarante($request);
-            }
+            $this->insert_guarante($request);
 
             DB::commit();
             return response()->json(['message' => 'created successfully'], 200);
