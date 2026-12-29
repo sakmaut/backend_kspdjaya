@@ -26,7 +26,11 @@ class Rs_MsRateRanges extends JsonResource
                     'key'   => $fee->component->kode,
                     'value' => (float) $fee->nominal,
                 ])
-                ->values(),
+                ->values()
+                ->pipe(fn($params) => $params->push([
+                    'key'   => 'TOTAL_ADMIN',
+                    'value' => (float) $params->sum('value'),
+                ])),
         ];
     }
 }
