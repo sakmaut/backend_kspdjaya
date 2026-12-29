@@ -5,6 +5,7 @@ namespace App\Http\Resources;
 use App\Models\M_CrSurveyDocument;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Collection;
 
 class R_CrSurveyDetail extends JsonResource
 {
@@ -16,6 +17,7 @@ class R_CrSurveyDetail extends JsonResource
     public function toArray(Request $request): array
     {
         $setSurveyId = $this->id;
+        $documents = $this->cr_survey_document;
 
         $data = [
             'id' => $setSurveyId,
@@ -60,7 +62,8 @@ class R_CrSurveyDetail extends JsonResource
                 'status' => $this->survey_approval->APPROVAL_RESULT ?? '',
                 'status_code' => $this->survey_approval->CODE ?? ''
             ],
-            "dokumen_indentitas" => getLastAttachment($setSurveyId, ['ktp', 'kk', 'ktp_pasangan']),
+            // "dokumen_indentitas" => getLastAttachment($setSurveyId, ['ktp', 'kk', 'ktp_pasangan']),
+            "dokumen_indentitas" => $this->lastAttachment($documents, ['ktp', 'kk', 'ktp_pasangan']),
             "dokumen_pendukung" => M_CrSurveyDocument::attachmentGetAll($setSurveyId, ['other']) ?? null,
         ];
 
@@ -84,7 +87,8 @@ class R_CrSurveyDetail extends JsonResource
                     "no_stnk" => $list->STNK_NUMBER,
                     "tgl_stnk" => $list->STNK_VALID_DATE,
                     "nilai" => intval($list->VALUE),
-                    "document" => getLastAttachment($setSurveyId, ['no_rangka', 'no_mesin', 'stnk', 'depan', 'belakang', 'kanan', 'kiri'], $list->HEADER_ID)
+                    // "document" => getLastAttachment($setSurveyId, ['no_rangka', 'no_mesin', 'stnk', 'depan', 'belakang', 'kanan', 'kiri'], $list->HEADER_ID)
+                    "document" => $this->lastAttachment($documents, ['no_rangka', 'no_mesin', 'stnk', 'depan', 'belakang', 'kanan', 'kiri'], $list->HEADER_ID)
                 ]
             ];
         }
@@ -114,5 +118,17 @@ class R_CrSurveyDetail extends JsonResource
         }
 
         return $data;
+    }
+
+    private function lastAttachment(Collection $documents, array $types, $headerId = null): Collection
+    {
+        return $documents
+            ->filter(fn($d) => in_array(strtolower($d->TYPE), $types)
+                && ($headerId === null || $d->COUNTER_ID == $headerId))
+            ->groupBy(fn($d) => strtolower($d->TYPE))
+            ->flatMap(fn($group) => $group->where('TIMEMILISECOND', $group->max('TIMEMILISECOND')))
+            ->sortByDesc('TIMEMILISECOND')
+            ->map(fn($d) => (object) $d->getAttributes())
+            ->values();
     }
 }

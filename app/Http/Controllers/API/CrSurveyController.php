@@ -65,7 +65,12 @@ class CrSurveyController extends Controller
     {
         try {
             $checkSurveyExist = $this->CrSurvey
-                ->with(['cr_guarante_vehicle', 'cr_guarante_sertification', 'survey_approval'])
+                ->with([
+                    'cr_guarante_vehicle',
+                    'cr_guarante_sertification',
+                    'survey_approval',
+                    'cr_survey_document',
+                ])
                 ->where('id', $id)
                 ->whereNull('deleted_at')->first();
 
