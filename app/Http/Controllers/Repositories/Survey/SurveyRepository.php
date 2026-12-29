@@ -15,26 +15,38 @@ class SurveyRepository implements SurveyInterface
         $this->surveyEntity = $surveyEntity;
     }
 
+    // function getListSurveyByMcf($request)
+    // {
+    //     $getUserId = $request->user()->id;
+    //     $getUserPosition = $request->user()->position;
+
+    //     if ($getUserPosition != 'HO') {
+    //         $query = $this->surveyEntity->with('survey_approval')
+    //             ->where('created_by', $getUserId)
+    //             ->whereNull('deleted_at')
+    //             ->orderBy('created_at', 'desc')
+    //             ->get();
+    //     } else {
+    //         $query = $this->surveyEntity->with('survey_approval')
+    //             ->whereNull('deleted_at')
+    //             ->orderBy('created_at', 'desc')
+    //             ->get();
+    //     }
+
+
+    //     return $query;
+    // }
+
     function getListSurveyByMcf($request)
     {
-        $getUserId = $request->user()->id;
-        $getUserPosition = $request->user()->position;
+        $user = $request->user();
 
-        if ($getUserPosition != 'HO') {
-            $query = $this->surveyEntity->with('survey_approval')
-                ->where('created_by', $getUserId)
-                ->whereNull('deleted_at')
-                ->orderBy('created_at', 'desc')
-                ->get();
-        } else {
-            $query = $this->surveyEntity->with('survey_approval')
-                ->whereNull('deleted_at')
-                ->orderBy('created_at', 'desc')
-                ->get();
-        }
-
-
-        return $query;
+        return $this->surveyEntity->with('survey_approval')
+            ->when($user->position != 'HO', fn($q) => $q->where('created_by', $user->id))
+            ->where('created_at', '>=', now()->subMonthsNoOverflow(3)->startOfDay())
+            ->whereNull('deleted_at')
+            ->orderBy('created_at', 'desc')
+            ->get();
     }
 
     function getDetailSurvey($id)
