@@ -9,14 +9,7 @@ class Rs_TrxTransaksi extends JsonResource
 {
     public function toArray(Request $request): array
     {
-        $typeMap = [
-            'bunga_menurun' => 'BUNGA MENURUN',
-            'bulanan'       => 'BULANAN',
-            'musiman'       => 'MUSIMAN',
-        ];
-
         $value = (float) $this->value;
-        $valueOf = fn(string $ket) => $this->ket_dana === $ket ? $value : 0;
 
         $descr = $this->descr;
 
@@ -30,8 +23,6 @@ class Rs_TrxTransaksi extends JsonResource
             'BranchId'      => $this->branch_id,
             'BranchName'    => $this->branch_name,
             'NoTransaksi'   => $this->no_transaksi,
-            'TipeAngsuran'  => $typeMap[$this->tipe_angsuran] ?? $this->tipe_angsuran,
-            'KetDana'       => $this->ket_dana,
             'Type'          => $this->type,
             'Value'         => $value,
             'Descr'         => $descr,
