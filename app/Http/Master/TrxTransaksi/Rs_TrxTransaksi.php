@@ -48,6 +48,7 @@ class Rs_TrxTransaksi extends JsonResource
             'DanaProgram'   => $sum('DANA PROGRAM'),
             'SupportDivisi' => $sum('SUPPORT DIVISI'),
             'Type'          => $first->type,
+            'Descr'         => $this->resource->pluck('descr')->filter()->unique()->implode('; '),
             'CreatedBy'     => strtoupper(
                 ($first->user?->fullname ?? $first->created_by)
                     . ' (' . ($first->branch_name ?? '-') . ')'
