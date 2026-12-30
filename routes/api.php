@@ -283,6 +283,7 @@ Route::middleware(['auth:sanctum', 'time.access'])->group(function () {
     Route::get('ms_product_schema', [AdminFeeController::class, 'GetSchemaAngsuran']);
     Route::post('import_ms_product', [C_MsRateRanges::class, 'import']);
     Route::resource('trx-transaction', C_TrxTransaksi::class);
+    Route::get('trx-transaction-reports', [C_TrxTransaksi::class, 'GetTransactionReports']);
 });
 
 

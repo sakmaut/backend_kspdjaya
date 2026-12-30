@@ -24,6 +24,18 @@ class C_TrxTransaksi extends Controller
         return ApiResponse::run(fn() => $this->services->getAll($filters));
     }
 
+    public function GetTransactionReports(Request $request)
+    {
+        $user = $request->user();
+        $filters = $request->only(['Type', 'StartDate', 'EndDate']);
+
+        if ($user->position !== 'HO') {
+            $filters['BranchId'] = $user->branch_id;
+        }
+
+        return ApiResponse::run(fn() => $this->services->getAllBranch($filters));
+    }
+
     public function show(string $id)
     {
         return ApiResponse::run(fn() => new Rs_TrxTransaksi($this->services->findById($id)));

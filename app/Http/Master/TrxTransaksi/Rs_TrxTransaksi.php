@@ -25,6 +25,7 @@ class Rs_TrxTransaksi extends JsonResource
             'NoTransaksi'   => $this->no_transaksi,
             'Type'          => $this->type,
             'Value'         => $value,
+            'Balance'       => $this->balance ?? 0,
             'Descr'         => $descr,
             'CreatedBy'     => strtoupper(
                 ($this->user?->fullname ?? $this->created_by)

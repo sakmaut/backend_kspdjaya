@@ -21,6 +21,7 @@ class M_TrxTransaksi extends Model
         'ket_dana',
         'type',
         'value',
+        'balance',
         'descr',
         'created_by',
         'created_at',

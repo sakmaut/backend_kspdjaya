@@ -33,6 +33,25 @@ class S_TrxTransaksi
         ];
     }
 
+    public function getAllBranch(array $filter = [])
+    {
+        $transaksi = $this->repository->getAll($filter);
+
+        $saldo = $transaksi
+            ->unique('branch_id')
+            ->map(fn($t) => [
+                'BranchName' => $t->branch_name,
+                'Balance'    => (float) ($t->saldo?->balance ?? 0),
+                'CreatedBy'  => strtoupper($t->user?->fullname ?? $t->created_by),
+            ])
+            ->values();
+
+        return [
+            'Saldo'     => $saldo,
+            'Transaksi' => Rs_TrxTransaksiBranch::collection($transaksi),
+        ];
+    }
+
     public function findById(string $id)
     {
         $trx = $this->repository->findById($id);
@@ -119,6 +138,7 @@ class S_TrxTransaksi
                 'ket_dana'      => $detail['ket_dana'] ?? null,
                 'type'          => $type,
                 'value'         => $value,
+                'balance'       => $newBalance,
                 'descr'         => $descr,
                 'created_by'    => $userId,
                 'created_at'    => $now,

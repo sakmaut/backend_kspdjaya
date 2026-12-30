@@ -19,6 +19,7 @@ class R_TrxTransaksi
         'ket_dana',
         'type',
         'value',
+        'balance',
         'descr',
         'created_by',
         'created_at',
