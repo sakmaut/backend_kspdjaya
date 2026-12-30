@@ -710,11 +710,8 @@ class S_PokokSebagian
             ->count();
 
         $allPaidArrears = M_Arrears::where('LOAN_NUMBER', $loanNumber)
-            ->where(function ($query) {
-                $query->where('STATUS_REC', '!=', 'A')
-                    ->orWhereNull('STATUS_REC');
-            })
-            ->count();
+                        ->where('STATUS_REC', 'A')
+                        ->count();
 
         $totalInterest = M_CreditSchedule::where('LOAN_NUMBER', $loanNumber)
             ->sum('INTEREST');
