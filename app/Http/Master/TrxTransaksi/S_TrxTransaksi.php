@@ -47,9 +47,15 @@ class S_TrxTransaksi
             ])
             ->values();
 
+        $rows = $transaksi
+            ->groupBy(fn($t) => $t->no_kontrak
+                ? "{$t->no_kontrak}|{$t->type}|{$t->created_at}"
+                : $t->id)
+            ->values();
+
         return [
             'Saldo'     => $saldo,
-            'Transaksi' => Rs_TrxTransaksiBranch::collection($transaksi),
+            'Transaksi' => Rs_TrxTransaksiBranch::collection($rows),
         ];
     }
 
