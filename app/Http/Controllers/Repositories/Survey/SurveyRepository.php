@@ -2,9 +2,7 @@
 
 namespace App\Http\Controllers\Repositories\Survey;
 
-use App\Http\Controllers\Controller;
 use App\Models\M_CrSurvey;
-use Illuminate\Http\Request;
 
 class SurveyRepository implements SurveyInterface
 {

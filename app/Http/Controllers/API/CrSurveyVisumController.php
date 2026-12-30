@@ -117,7 +117,7 @@ class CrSurveyVisumController extends Controller
                 'nama_konsumen' => $request->Nama ?? '',
                 'alamat_konsumen' => $request->Alamat ?? '',
                 'no_handphone' => $request->NoHandphone ?? '',
-                'status_konsumen' => $request->Status ?? '',
+                // 'status_konsumen' => $request->Status ?? '',
                 'hasil_followup' => $request->HasilFollowup ?? '',
                 'sumber_order' => $request->SumberOrder ?? '',
                 'keterangan' => $request->Keterangan ?? '',

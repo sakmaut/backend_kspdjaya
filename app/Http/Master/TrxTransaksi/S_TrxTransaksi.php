@@ -16,6 +16,23 @@ class S_TrxTransaksi
         protected R_TrxSaldo $saldoRepository
     ) {}
 
+    // public function getAll(array $filter = [])
+    // {
+    //     $branchId = $filter['BranchId'] ?? null;
+
+    //     if ($branchId) {
+    //         $saldo = $this->saldoRepository->findByBranchId($branchId);
+    //         $saldo = $saldo ? new Rs_TrxSaldo($saldo) : null;
+    //     } else {
+    //         $saldo = ['Balance' => $this->saldoRepository->sumBalance()];
+    //     }
+
+    //     return [
+    //         'Saldo'     => $saldo,
+    //         'Transaksi' => Rs_TrxTransaksi::collection($this->repository->getAll($filter)),
+    //     ];
+    // }
+
     public function getAll(array $filter = [])
     {
         $branchId = $filter['BranchId'] ?? null;
@@ -27,9 +44,15 @@ class S_TrxTransaksi
             $saldo = ['Balance' => $this->saldoRepository->sumBalance()];
         }
 
+        $transaksi = $this->repository->getAll($filter)
+            ->groupBy(fn($t) => $t->no_kontrak
+                ? "{$t->no_kontrak}|{$t->type}|{$t->created_at}"
+                : $t->id)
+            ->values();
+
         return [
             'Saldo'     => $saldo,
-            'Transaksi' => Rs_TrxTransaksi::collection($this->repository->getAll($filter)),
+            'Transaksi' => Rs_TrxTransaksi::collection($transaksi),
         ];
     }
 
