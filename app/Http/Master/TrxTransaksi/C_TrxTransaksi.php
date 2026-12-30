@@ -16,10 +16,7 @@ class C_TrxTransaksi extends Controller
     {
         $user = $request->user();
         $filters = $request->only(['Type', 'StartDate', 'EndDate']);
-
-        if ($user->position !== 'HO') {
-            $filters['BranchId'] = $user->branch_id;
-        }
+        $filters['BranchId'] = $user->branch_id;
 
         return ApiResponse::run(fn() => $this->services->getAll($filters));
     }
