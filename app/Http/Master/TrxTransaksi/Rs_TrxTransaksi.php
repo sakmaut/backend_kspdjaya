@@ -15,6 +15,12 @@ class Rs_TrxTransaksi extends JsonResource
             ->where('ket_dana', $ket)
             ->sum('value');
 
+        $typeMap = [
+            'bunga_menurun' => 'BUNGA MENURUN',
+            'bulanan'       => 'BULANAN',
+            'musiman'       => 'MUSIMAN',
+        ];
+
         return [
             'Id'            => $first->id,
             'BranchId'      => $first->branch_id,
@@ -22,7 +28,7 @@ class Rs_TrxTransaksi extends JsonResource
             'NoTransaksi'   => $first->no_transaksi,
             'NoKontrak'     => $first->no_kontrak,
             'NamaCustomer'  => $first->nama_customer,
-            'TipeAngsuran'  => $first->tipe_angsuran,
+            'TipeAngsuran'  => $typeMap[$first->tipe_angsuran] ?? $first->tipe_angsuran,
             'KetDana'       => $this->resource->pluck('ket_dana')->filter()->unique()->implode(', '),
             'Type'          => $first->type,
             'Value'         => (float) $this->resource->sum('value'),
