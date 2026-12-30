@@ -10,12 +10,18 @@ class Rs_TrxTransaksiBranch extends JsonResource
     public function toArray(Request $request): array
     {
         $first = $this->resource->first();
+        $isOut = $first->type === 'OUT';
 
-        $sum = fn(string $ket) => (float) $this->resource->where('ket_dana', $ket)->sum('value');
+        // OUT jadi minus, nilai 0 tetap 0 (bukan -0)
+        $signed = fn($value) => $isOut && (float) $value != 0
+            ? -abs((float) $value)
+            : (float) $value;
 
-        $saldo = $first->type === 'IN'
-            ? $this->resource->min('balance')
-            : $this->resource->max('balance');
+        $sum = fn(string $ket) => $signed($this->resource->where('ket_dana', $ket)->sum('value'));
+
+        $saldo = $isOut
+            ? $this->resource->max('balance')
+            : $this->resource->min('balance');
 
         return [
             'Id'            => $first->id,
@@ -30,7 +36,7 @@ class Rs_TrxTransaksiBranch extends JsonResource
             'DanaProgram'   => $sum('DANA PROGRAM'),
             'SupportDivisi' => $sum('SUPPORT DIVISI'),
             'Jenis'         => $first->type,
-            'Nominal'       => (float) $this->resource->sum('value'),
+            'Nominal'       => $signed($this->resource->sum('value')),
             'Saldo'         => (float) $saldo,
         ];
     }
