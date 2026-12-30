@@ -9,46 +9,42 @@ class Rs_TrxTransaksi extends JsonResource
 {
     public function toArray(Request $request): array
     {
-        $first = $this->resource->first();
-
-        $sum = fn(string $ket) => (float) $this->resource
-            ->where('ket_dana', $ket)
-            ->sum('value');
-
         $typeMap = [
             'bunga_menurun' => 'BUNGA MENURUN',
             'bulanan'       => 'BULANAN',
             'musiman'       => 'MUSIMAN',
         ];
 
-        $promoFee      = $sum('PROMO FEE');
-        $danaProgram   = $sum('DANA PROGRAM');
-        $supportDivisi = $sum('SUPPORT DIVISI');
+        $value = (float) $this->value;
+        $valueOf = fn(string $ket) => $this->ket_dana === $ket ? $value : 0;
 
-        $total = $promoFee + $danaProgram + $supportDivisi;
+        $descr = $this->descr;
+
+        if ($this->no_kontrak) {
+            $label = $this->ket_dana ? ucwords(strtolower($this->ket_dana)) . ' - ' : '';
+            $descr = "{$label}Pinjaman {$this->no_kontrak} a.n. {$this->nama_customer}";
+        }
 
         return [
-            'Id'            => $first->id,
-            'BranchId'      => $first->branch_id,
-            'BranchName'    => $first->branch_name,
-            'NoTransaksi'   => $first->no_transaksi,
-            'NoKontrak'     => $first->no_kontrak,
-            'NamaCustomer'  => $first->nama_customer,
-            'TipeAngsuran'  => $typeMap[$first->tipe_angsuran] ?? $first->tipe_angsuran,
-            'KetDana'       => $this->resource->pluck('ket_dana')->filter()->unique()->implode(', '),
-            'Type'          => $first->type,
-            'Value'         => $total,
-            'PromoFee'      => $promoFee,
-            'DanaProgram'   => $danaProgram,
-            'SupportDivisi' => $supportDivisi,
-            'Descr'         => $first->no_kontrak
-                ? "Pinjaman {$first->no_kontrak} a.n. {$first->nama_customer}"
-                : $first->descr,
+            'Id'            => $this->id,
+            'BranchId'      => $this->branch_id,
+            'BranchName'    => $this->branch_name,
+            'NoTransaksi'   => $this->no_transaksi,
+            'NoKontrak'     => $this->no_kontrak,
+            'NamaCustomer'  => $this->nama_customer,
+            'TipeAngsuran'  => $typeMap[$this->tipe_angsuran] ?? $this->tipe_angsuran,
+            'KetDana'       => $this->ket_dana,
+            'Type'          => $this->type,
+            'Value'         => $value,
+            'PromoFee'      => $valueOf('PROMO FEE'),
+            'DanaProgram'   => $valueOf('DANA PROGRAM'),
+            'SupportDivisi' => $valueOf('SUPPORT DIVISI'),
+            'Descr'         => $descr,
             'CreatedBy'     => strtoupper(
-                ($first->user?->fullname ?? $first->created_by)
-                    . ' (' . ($first->branch_name ?? '-') . ')'
+                ($this->user?->fullname ?? $this->created_by)
+                    . ' (' . ($this->branch_name ?? '-') . ')'
             ),
-            'CreatedAt'     => $first->created_at,
+            'CreatedAt'     => $this->created_at,
         ];
     }
 }
