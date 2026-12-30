@@ -48,6 +48,7 @@ class Rs_TrxTransaksi extends JsonResource
             'DanaProgram'   => $sum('DANA PROGRAM'),
             'SupportDivisi' => $sum('SUPPORT DIVISI'),
             'Type'          => $first->type,
+            'Value'         => (float) $this->resource->sum('value'),
             'Descr'         => $first->no_kontrak
                 ? "Pinjaman {$first->no_kontrak} a.n. {$first->nama_customer}"
                 : $first->descr,
