@@ -30,15 +30,10 @@ class Rs_TrxTransaksi extends JsonResource
             'BranchId'      => $this->branch_id,
             'BranchName'    => $this->branch_name,
             'NoTransaksi'   => $this->no_transaksi,
-            'NoKontrak'     => $this->no_kontrak,
-            'NamaCustomer'  => $this->nama_customer,
             'TipeAngsuran'  => $typeMap[$this->tipe_angsuran] ?? $this->tipe_angsuran,
             'KetDana'       => $this->ket_dana,
             'Type'          => $this->type,
             'Value'         => $value,
-            'PromoFee'      => $valueOf('PROMO FEE'),
-            'DanaProgram'   => $valueOf('DANA PROGRAM'),
-            'SupportDivisi' => $valueOf('SUPPORT DIVISI'),
             'Descr'         => $descr,
             'CreatedBy'     => strtoupper(
                 ($this->user?->fullname ?? $this->created_by)
