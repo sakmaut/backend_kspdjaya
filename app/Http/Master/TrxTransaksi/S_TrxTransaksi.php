@@ -43,6 +43,7 @@ class S_TrxTransaksi
                 'BranchName' => $t->branch_name,
                 'Balance'    => (float) ($t->saldo?->balance ?? 0),
                 'CreatedBy'  => strtoupper($t->user?->fullname ?? $t->created_by),
+                'UpdatedAt'  => $t->saldo?->updated_at,
             ])
             ->values();
 
