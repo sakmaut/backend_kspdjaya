@@ -35,6 +35,7 @@ class M_CrApplication extends Model
         'POKOK_PEMBAYARAN',
         'NET_ADMIN',
         'TOTAL_ADMIN',
+        'ALL_FEE',
         'INTEREST_FEE',
         'PROCCESS_FEE',
         'CADANGAN',
@@ -71,6 +72,16 @@ class M_CrApplication extends Model
         });
     }
 
+    public function branch()
+    {
+        return $this->belongsTo(M_Branch::class, 'BRANCH', 'ID');
+    }
+
+    public function getKaposByBranch()
+    {
+        return $this->belongsTo(M_Branch::class, 'BRANCH', 'ID')->limit(1);
+    }
+
     public function cr_survey()
     {
         return $this->belongsTo(M_CrSurvey::class, 'CR_SURVEY_ID', 'id');
@@ -96,6 +107,11 @@ class M_CrApplication extends Model
         return $this->hasOne(M_CrApplicationGuarantor::class, 'APPLICATION_ID');
     }
 
+    public function cr_guarantors()
+    {
+        return $this->hasMany(M_CrApplicationGuarantor::class, 'APPLICATION_ID', 'ID');
+    }
+
     public function cr_spouse()
     {
         return $this->hasOne(M_CrApplicationSpouse::class, 'APPLICATION_ID');
@@ -109,6 +125,27 @@ class M_CrApplication extends Model
     public function credit()
     {
         return $this->hasOne(M_Credit::class, 'ORDER_NUMBER', 'ORDER_NUMBER');
+    }
+
+    public function credits()
+    {
+        return $this->hasMany(M_Credit::class, 'ORDER_NUMBER', 'ORDER_NUMBER');
+    }
+
+    public function guarantee_vehicles()
+    {
+        return $this->hasMany(M_CrGuaranteVehicle::class, 'CR_SURVEY_ID', 'CR_SURVEY_ID')
+            ->where(function ($query) {
+                $query->whereNull('DELETED_AT')->orWhere('DELETED_AT', '');
+            });
+    }
+
+    public function guarantee_certifications()
+    {
+        return $this->hasMany(M_CrGuaranteSertification::class, 'CR_SURVEY_ID', 'CR_SURVEY_ID')
+            ->where(function ($query) {
+                $query->whereNull('DELETED_AT')->orWhere('DELETED_AT', '');
+            });
     }
 
     public function cr_survey_document()

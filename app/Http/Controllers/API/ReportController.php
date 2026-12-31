@@ -16,7 +16,8 @@ use App\Models\M_CreditSchedule;
 use App\Models\M_Kwitansi;
 use App\Models\M_VwLoanPaidReports;
 use App\Models\User;
-use Box\Spout\Writer\Common\Creator\WriterEntityFactory;
+use OpenSpout\Common\Entity\Row;
+use OpenSpout\Writer\XLSX\Writer;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -2738,7 +2739,7 @@ class ReportController extends Controller
             $fileName = 'fasilitas_lunas_report.xlsx';
             $filePath = storage_path("app/{$fileName}");
 
-            $writer = WriterEntityFactory::createXLSXWriter();
+            $writer = new Writer();
             $writer->openToFile($filePath);
 
             // HEADER
@@ -2805,7 +2806,7 @@ class ReportController extends Controller
             ];
 
             $writer->addRow(
-                WriterEntityFactory::createRowFromArray($columns)
+                Row::fromValues($columns)
             );
 
             // DATA (streaming chunk)
@@ -2889,7 +2890,7 @@ class ReportController extends Controller
                     ];
 
                     $writer->addRow(
-                        WriterEntityFactory::createRowFromArray($row)
+                        Row::fromValues($row)
                     );
                 }
             });

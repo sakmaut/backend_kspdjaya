@@ -2,17 +2,12 @@
 
 namespace App\Http\Controllers\API;
 
-use App\Http\Controllers\API\ActivityLogger;
+use App\Helpers\ApiResponse;
 use App\Http\Controllers\Component\ExceptionHandling;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Repositories\Menu\MenuRepository;
 use App\Http\Resources\R_MasterMenu;
 use Illuminate\Http\Request;
-use App\Models\M_MasterMenu;
-use App\Models\M_MasterUserAccessMenu;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
-use Illuminate\Database\QueryException;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class MasterMenuController extends Controller
@@ -116,5 +111,22 @@ class MasterMenuController extends Controller
         } catch (\Exception $e) {
             return $this->log->logError($e, $request);
         }
+    }
+
+    public function FindMenuById(Request $request,string $menuId)
+    {
+        return ApiResponse::run(fn() => $this->menuRepository->findMenuById($menuId));
+    }
+
+    public function UpdateStatusMenuById(Request $request)
+    {
+        return ApiResponse::run(function () use ($request) {
+            $request->validate([
+                'MenudId' => 'required|string',
+                'Status'  => 'required|in:active,inactive',
+            ]);
+
+            return $this->menuRepository->updateStatus($request, $request->MenudId, $request->Status);
+        });
     }
 }

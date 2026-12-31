@@ -11,7 +11,6 @@ class R_MsRateRanges
     protected array $columns = [
         'id',
         'kategori',
-        'label_rentang',
         'min_nominal',
         'max_nominal',
         'is_active',
@@ -52,6 +51,15 @@ class R_MsRateRanges
         return $this->baseQuery()->whereKey($id)->first();
     }
 
+    public function deleteScheme(string $schemeId)
+    {
+        $scheme = $this->model->schemes()->getRelated()->newQuery()->findOrFail($schemeId);
+
+        $scheme->fees()->delete();
+
+        return $scheme->delete();
+    }
+
     public function findByNominal(string $kategori, float $nominal)
     {
         return $this->baseQuery(true)
@@ -64,6 +72,94 @@ class R_MsRateRanges
             ->whereHas('schemes', fn($q) => $q->where('is_active', true))
             ->orderBy('min_nominal')
             ->get();
+    }
+
+    public function findTotalAdmin(string $kategori, float $nominal, ?int $tenor = null)
+    {
+        return $this->model->query()
+            ->select($this->columns)
+            ->where('is_active', true)
+            ->where('kategori', $kategori)
+            ->where('min_nominal', '<=', $nominal)
+            ->where(fn($q) => $q
+                ->whereNull('max_nominal')
+                ->orWhere('max_nominal', '>=', $nominal))
+            ->whereHas('schemes', fn($q) => $q
+                ->where('is_active', true)
+                ->when($tenor, fn($q) => $q->where('tenor', $tenor)))
+            ->with([
+                'schemes' => fn($q) => $q
+                    ->select('id', 'ms_rate_range_id', 'tenor', 'period', 'bunga', 'is_active')
+                    ->where('is_active', true)
+                    ->when($tenor, fn($q) => $q->where('tenor', $tenor))
+                    ->withSum('fees as total_admin', 'nominal')
+                    ->with([
+                        'fees:id,ms_rate_scheme_id,fee_component_id,nominal',
+                        'fees.component:id,kode,nama',
+                    ])
+                    ->orderBy('tenor')
+            ])
+            ->orderBy('min_nominal')
+            ->get();
+    }
+
+    public function findFeeByKode(string $kategori, float $nominal, int $tenor, string|array $kode)
+    {
+        $kodes = (array) $kode;
+
+        return $this->model->query()
+            ->select($this->columns)
+            ->where('is_active', true)
+            ->where('kategori', $kategori)
+            ->where('min_nominal', '<=', $nominal)
+            ->where(fn($q) => $q
+                ->whereNull('max_nominal')
+                ->orWhere('max_nominal', '>=', $nominal))
+            ->whereHas('schemes', fn($q) => $q
+                ->where('is_active', true)
+                ->where('tenor', $tenor)
+                ->whereHas('fees.component', fn($q) => $q->whereIn('kode', $kodes)))
+            ->with([
+                'schemes' => fn($q) => $q
+                    ->select('id', 'ms_rate_range_id', 'tenor', 'period', 'bunga', 'is_active')
+                    ->where('is_active', true)
+                    ->where('tenor', $tenor)
+                    ->with([
+                        'fees' => fn($q) => $q
+                            ->select('id', 'ms_rate_scheme_id', 'fee_component_id', 'nominal')
+                            ->whereHas('component', fn($q) => $q->whereIn('kode', $kodes))
+                            ->with('component:id,kode,nama'),
+                    ]),
+            ])
+            ->orderBy('min_nominal')
+            ->get();
+    }
+
+    public function getActiveForSchema()
+    {
+        return $this->model->query()
+            ->select($this->columns)
+            ->where('is_active', true)
+            ->whereHas('schemes', fn($q) => $q->where('is_active', true))
+            ->with([
+                'schemes' => fn($q) => $q
+                    ->select('id', 'ms_rate_range_id', 'tenor', 'period', 'bunga', 'is_active')
+                    ->where('is_active', true)
+                    ->withSum('fees as total_admin', 'nominal')
+                    ->with([
+                        'fees:id,ms_rate_scheme_id,fee_component_id,nominal',
+                        'fees.component:id,kode,nama',
+                    ])
+                    ->orderBy('tenor'),
+            ])
+            ->orderBy('kategori')
+            ->orderBy('min_nominal')
+            ->get();
+    }
+
+    public function firstOrCreate(array $attributes, array $values = [])
+    {
+        return $this->model->query()->firstOrCreate($attributes, $values);
     }
 
     public function store(array $data)
@@ -82,6 +178,14 @@ class R_MsRateRanges
 
     public function delete(M_MsRateRanges $range)
     {
+        $schemeIds = $range->schemes()->pluck('id');
+
+        $this->model->fees()->getRelated()->newQuery()
+            ->whereIn('ms_rate_scheme_id', $schemeIds)
+            ->delete();
+
+        $range->schemes()->delete();
+
         return $range->delete();
     }
 }

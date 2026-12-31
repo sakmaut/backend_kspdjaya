@@ -8,7 +8,6 @@ use App\Http\Controllers\API\{
     BranchController,
     CollateralController,
     CrAppilcationController,
-    Credit,
     CrSurveyController,
     CustomerController,
     DetailProfileController,
@@ -35,15 +34,27 @@ use App\Http\Controllers\Payment\ResetPrintKwitansi\ResetPrintKwitansiController
 use App\Http\Controllers\Pembayaran;
 use App\Http\Controllers\Ticketing\TicketingController;
 use App\Http\Controllers\Ticketing\TicketingMessages\TicketingMessagesController;
-use App\Http\Controllers\Transaction\TransactionController;
 use App\Http\Controllers\Welcome;
 use App\Http\Credit\Blacklist\BlacklistController;
 use App\Http\Credit\BungaMenurunFee\Controller\C_BungaMenurunFee;
+use App\Http\Credit\Credit\C_Credit;
 use App\Http\Credit\Tagihan\Controller\C_Tagihan;
 use App\Http\Credit\TagihanDocument\Controller\C_TagihanDocument;
 use App\Http\Master\MsRateRanges\C_MsRateRanges;
+use App\Http\Master\TrxTransaksi\C_TrxTransaksi;
+use App\Http\PaymentV2\BungaMenurun\C_BungaMenurunV2;
+use App\Http\PaymentV2\Payment\C_PaymentV2;
+use App\Http\PaymentV2\Pelunasan\C_PelunasanV2;
+use App\Http\Report\Listban\C_Listban;
+use App\Http\Report\StrukturCredit\C_StrukturCredit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+
+// Root API Status
+Route::get('/', fn () => response()->json([
+    'status' => 'ok',
+    'service' => config('app.name'),
+]));
 
 //Login Authenticate
 Route::post('auth/login', [AuthController::class, 'login'])->middleware(['time.access'])->name('login');
@@ -72,6 +83,8 @@ Route::middleware(['auth:sanctum', 'time.access'])->group(function () {
     Route::get('fpk_ho', [CrAppilcationController::class, 'showHo']);
     Route::resource('menu', MasterMenuController::class);
     Route::get('menu-sub-list', [MasterMenuController::class, 'menuSubList']);
+    Route::get('find-menu-by-id/{menuId}', [MasterMenuController::class, 'FindMenuById']);
+    Route::post('update-status-menu-by-id', [MasterMenuController::class, 'UpdateStatusMenuById']);
     Route::resource('user_access_menu', UserAccessMenuController::class);
 
     // Route::resource('cr_application', CrAppilcationController::class)->only(['index']);
@@ -103,12 +116,12 @@ Route::middleware(['auth:sanctum', 'time.access'])->group(function () {
     Route::post('image_upload_personal', [DetailProfileController::class, 'multipleUpload+']);
 
     // Credit
-    Route::post('pk', [Credit::class, 'index']);
-    Route::post('pk_cancel', [Credit::class, 'pkCancel']);
-    Route::get('pk_cancel_list', [Credit::class, 'pkCancelList']);
-    Route::post('CreditCancel', [Credit::class, 'CreditCancel']);
+    Route::post('pk', [C_Credit::class, 'index']);
+    Route::post('pk_cancel', [C_Credit::class, 'pkCancel']);
+    Route::get('pk_cancel_list', [C_Credit::class, 'pkCancelList']);
+    Route::post('CreditCancel', [C_Credit::class, 'CreditCancel']);
     Route::resource('admin_fee', AdminFeeController::class);
-    Route::post('fee_survey', [AdminFeeController::class, 'fee_survey']);
+    Route::post('get_product', [AdminFeeController::class, 'GetProductByPlafond']);
     Route::post('fee', [AdminFeeController::class, 'fee']);
 
     // Route::resource('taksasi', TaksasiController::class)->except(['index']);
@@ -130,19 +143,35 @@ Route::middleware(['auth:sanctum', 'time.access'])->group(function () {
     Route::post('kontrak_fasilitas', [CustomerController::class, 'fasilitas']);
     Route::post('struktur_kredit', [CustomerController::class, 'creditStruktur']);
 
-    Route::resource('payment', PaymentController::class);
-    Route::post('payment_attachment', [PaymentController::class, 'upload']);
-    Route::post('payment_approval', [PaymentController::class, 'approval']);
-    Route::post('payment_cancel', [PaymentController::class, 'cancel']);
+    // === LEGACY PAYMENT ROUTES (backup, tinggal uncomment untuk rollback) ===
+    // Route::resource('payment', PaymentController::class);
+    // Route::post('payment_attachment', [PaymentController::class, 'upload']);
+    // Route::post('payment_approval', [PaymentController::class, 'approval']);
+    // Route::post('payment_cancel', [PaymentController::class, 'cancel']);
     // Route::get('payment_cancel_list', [PaymentController::class, 'cancelList']);
+    // Route::post('pelunasan', [PelunasanController::class, 'checkCredit']);
+    // Route::post('payment_pelunasan', [PelunasanController::class, 'processPayment']);
+    // Route::get('list_pelunasan', [PelunasanController::class, 'index']);
+    // Route::post('data_pokok_sebagian', [C_PokokSebagian::class, 'index']);
+    // Route::post('payment_bunga_menurun', [C_PokokSebagian::class, 'proccessPayment']);
 
-    Route::post('pelunasan', [PelunasanController::class, 'checkCredit']);
-    Route::post('payment_pelunasan', [PelunasanController::class, 'processPayment']);
+    // === V2 PAYMENT ROUTES ===
+    // Route::get('payment', [PaymentController::class, 'index']);
+    Route::get('payment', [C_PaymentV2::class, 'index']);
+    Route::get('pending_payment', [C_PaymentV2::class, 'ListPendingPayment']);
+    Route::get('payment/{payment}', [PaymentController::class, 'show']);
+    Route::post('payment', [C_PaymentV2::class, 'store']);
+    Route::post('payment_attachment', [PaymentController::class, 'upload']);
+    Route::post('payment_approval', [C_PaymentV2::class, 'approval']);
+    Route::post('payment_cancel', [C_PaymentV2::class, 'cancel']);
+    Route::get('payment_cancel_list', [C_PaymentV2::class, 'cancelList']);
+
+    Route::post('pelunasan', [C_PelunasanV2::class, 'checkCredit']);
+    Route::post('payment_pelunasan', [C_PelunasanV2::class, 'processPayment']);
     Route::get('list_pelunasan', [PelunasanController::class, 'index']);
 
-    //Pembayaran Pokok Sebagian
-    // Route::post('data_pokok_sebagian', [C_PokokSebagian::class, 'index']);
-    Route::post('payment_bunga_menurun', [C_PokokSebagian::class, 'proccessPayment']);
+    //Pembayaran Pokok Sebagian (Bunga Menurun V2)
+    Route::post('payment_bunga_menurun', [C_BungaMenurunV2::class, 'proccessPayment']);
 
     //Blacklist
     Route::resource('blacklist', CrBlacklistController::class);
@@ -162,7 +191,7 @@ Route::middleware(['auth:sanctum', 'time.access'])->group(function () {
     Route::post('reset_password', [UsersController::class, 'resetPassword']);
 
     Route::resource('position', HrPositionController::class);
-    Route::post('checkCollateral', [Credit::class, 'checkCollateral']);
+    Route::post('checkCollateral', [C_Credit::class, 'checkCollateral']);
 
     Route::post('arus_kas', [ListBanController::class, 'index']);
     Route::post('listBan', [ListBanController::class, 'listBan']);
@@ -172,7 +201,8 @@ Route::middleware(['auth:sanctum', 'time.access'])->group(function () {
 
     //Report
     Route::get('creditReport/{id}', [ReportController::class, 'pinjaman']);
-    Route::get('strukturCredit/{id}', [ReportController::class, 'strukturCredit']);
+    // Route::get('strukturCredit/{id}', [ReportController::class, 'strukturCredit']);
+    Route::get('strukturCredit/{id}', [C_StrukturCredit::class, 'show']);
     Route::get('customerReport/{id}', [ReportController::class, 'debitur']);
     Route::get('collateralReport/{id}', [ReportController::class, 'jaminan']);
     Route::get('paymentReport/{id}', [ReportController::class, 'pembayaran']);
@@ -231,6 +261,8 @@ Route::middleware(['auth:sanctum', 'time.access'])->group(function () {
     Route::post('sp3',  [ListBanController::class, 'sp3']);
     Route::post('sp4',  [ListBanController::class, 'sp4']);
     Route::post('listBanTest', [ListBanController::class, 'listBanTest']);
+    Route::post('listBanV2', [C_Listban::class, 'index']);
+    Route::post('listBanV2/sync', [C_Listban::class, 'sync']);
 
     Route::resource('order_resources', OrderResourcesController::class);
     Route::post('order_resources_status', [OrderResourcesController::class, 'statusUpdate']);
@@ -248,6 +280,10 @@ Route::middleware(['auth:sanctum', 'time.access'])->group(function () {
 
     //Master
     Route::resource('ms_product', C_MsRateRanges::class);
+    Route::get('ms_product_schema', [AdminFeeController::class, 'GetSchemaAngsuran']);
+    Route::post('import_ms_product', [C_MsRateRanges::class, 'import']);
+    Route::resource('trx-transaction', C_TrxTransaksi::class);
+    Route::get('trx-transaction-reports', [C_TrxTransaksi::class, 'GetTransactionReports']);
 });
 
 

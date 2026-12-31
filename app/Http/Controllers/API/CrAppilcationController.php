@@ -7,7 +7,6 @@ use App\Http\Controllers\Component\ExceptionHandling;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Enum\UserPosition\UserPositionEnum;
 use App\Http\Controllers\Validation\Validation;
-use App\Http\Resources\R_CrApplicationDetail;
 use App\Http\Resources\R_CrProspect;
 use App\Http\Resources\R_DetailDocument;
 use App\Models\M_ApplicationApproval;
@@ -478,22 +477,18 @@ class CrAppilcationController extends Controller
         $tenor = $ekstra['tenor'] ?? null;
         $submissionValue = $ekstra['nilai_yang_diterima'] ?? null;
 
-        // Default field values
         $fields = [
-            'FORM_NUMBER'       => '',
-            'CUST_CODE'         => '',
             'ENTRY_DATE'        => now()->format('Y-m-d'),
             'SUBMISSION_VALUE'  => $submissionValue,
             'CREDIT_TYPE'       => $creditType,
             'INSTALLMENT_COUNT' => null,
-            'PERIOD'            => $ekstra['periode'] ?? null,
+            'PERIOD'            => $ekstra['period'] ?? 0,
             'INSTALLMENT_TYPE'  => $creditType,
             'TENOR'             => $tenor,
             'OPT_PERIODE'       => $ekstra['opt_periode'] ?? null,
             'VERSION'           => 1,
         ];
 
-        // Add creator fields if new record
         if (!$applicationModel) {
             $fields = array_merge($fields, [
                 'ID'           => Uuid::uuid7()->toString(),
@@ -507,7 +502,6 @@ class CrAppilcationController extends Controller
             return;
         }
 
-        // Calculate admin fee data (recreate request object to pass to fee())
         $feeRequest = new Request([
             'plafond'         => $submissionValue,
             'jenis_angsuran'  => $creditType,
@@ -516,7 +510,6 @@ class CrAppilcationController extends Controller
 
         $feeData = $this->adminfee->fee($feeRequest)->getData(true);
 
-        // Assign fee-related fields
         $fields = array_merge($fields, [
             'INSTALLMENT'              => $feeData['angsuran']      ?? 0,
             'EFF_RATE'                 => $feeData['eff_rate']      ?? 0,
@@ -525,12 +518,13 @@ class CrAppilcationController extends Controller
             'TOTAL_INTEREST'           => $feeData['total_bunga']   ?? 0,
             'NET_ADMIN'                => $feeData['total']         ?? 0,
             'TOTAL_ADMIN'              => $feeData['total']         ?? ($feeData['admin_fee'] ?? 0),
+            'ALL_FEE'                  => json_encode($feeData['detail_admin'] ?? []),
             'INTEREST_FEE'             => $feeData['bunga_fee']     ?? 0,
             'PROCCESS_FEE'             => $feeData['proses_fee']    ?? 0,
             'POKOK_PEMBAYARAN'         => ($feeData['total'] ?? 0) + ($submissionValue ?? 0),
+            'PERIOD'                   => $feeData['period']        ?? 0,
         ]);
 
-        // Optional extras (added only if available)
         $optionalFields = [
             'CADANGAN'                 => 'cadangan',
             'PAYMENT_WAY'              => 'cara_pembayaran',
@@ -860,6 +854,20 @@ class CrAppilcationController extends Controller
                 throw new Exception("Id Survey Is Not Exist", 404);
             }
 
+            $feeRequest = new Request([
+                'plafond'        => $check_survey_id->plafond,
+                'jenis_angsuran' => $check_survey_id->jenis_angsuran,
+                'tenor'          => $check_survey_id->tenor,
+            ]);
+            $feeRequest->setUserResolver($request->getUserResolver());
+
+            $feeResponse = $this->adminfee->fee($feeRequest);
+            $fee = $feeResponse->getData();
+
+            if (!$feeResponse->isSuccessful()) {
+                throw new Exception($fee->message ?? 'Gagal menghitung admin fee', 422);
+            }
+
             $uuid = Uuid::uuid7()->toString();
 
             $check_prospect_id = M_CrApplication::where('CR_SURVEY_ID', $getSurveyId)->first();
@@ -872,9 +880,20 @@ class CrAppilcationController extends Controller
                     'CR_SURVEY_ID' => $check_survey_id->id,
                     'ORDER_NUMBER' => $this->createAutoCode(M_CrApplication::class, 'ORDER_NUMBER', 'COR'),
                     'BRANCH' => $request->user()->branch_id,
+                    'SUBMISSION_VALUE' => $check_survey_id->plafond ?? 0,
+                    'PERIOD' => $fee->period ?? 0,
                     'TENOR' => $check_survey_id->tenor ?? null,
                     'INSTALLMENT_TYPE' => $check_survey_id->jenis_angsuran ?? null,
-                    'INSTALLMENT' => $check_survey_id->angsuran ?? 0,
+                    'INSTALLMENT' => $fee->angsuran ?? 0,
+                    'FLAT_RATE' => $fee->flat_rate ?? 0,
+                    'EFF_RATE' => $fee->eff_rate ?? 0,
+                    'INTEREST_RATE' => $fee->suku_bunga ?? 0,
+                    'TOTAL_INTEREST' => $fee->total_bunga ?? 0,
+                    'POKOK_PEMBAYARAN' => strtolower((string) $check_survey_id->jenis_angsuran) === 'bunga_menurun'
+                        ? ($check_survey_id->plafond ?? 0)
+                        : ($fee->total ?? 0) + ($check_survey_id->plafond ?? 0),
+                    'TOTAL_ADMIN' => $fee->total_admin ?? 0,
+                    'ALL_FEE' => json_encode($fee->detail_admin ?? []),
                     'VERSION' => 1,
                     'CREATE_DATE' => Carbon::now()->format('Y-m-d'),
                     'CREATE_BY' => $request->user()->id,

@@ -2,8 +2,6 @@
 
 namespace App\Http\Master\MsRateSchemeFees;
 
-use App\Http\Master\MsRateSchemeFees\M_MsRateSchemeFees;
-
 class R_MsRateSchemeFees
 {
     public function __construct(
@@ -11,8 +9,7 @@ class R_MsRateSchemeFees
     ) {}
 
     protected array $withRelations = [
-        'rateScheme',
-        'feeComponent'
+        'component',
     ];
 
     protected array $columns = [
@@ -51,14 +48,22 @@ class R_MsRateSchemeFees
         return $this->model->create($data);
     }
 
-    public function update($schemeFee, array $data)
+    public function update(M_MsRateSchemeFees $schemeFee, array $data)
     {
         $schemeFee->update($data);
-        return $schemeFee->fresh();
+
+        return $this->findById($schemeFee->getKey());
     }
 
-    public function delete($schemeFee)
+    public function delete(M_MsRateSchemeFees $schemeFee)
     {
         return $schemeFee->delete();
+    }
+
+    public function deleteBySchemeId(string $schemeId)
+    {
+        return $this->model->query()
+            ->where('ms_rate_scheme_id', $schemeId)
+            ->delete();
     }
 }

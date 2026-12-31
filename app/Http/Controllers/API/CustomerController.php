@@ -408,7 +408,9 @@ class CustomerController extends Controller
             $loanNumber = $request->loan_number;
 
             $credit = M_Credit::where('LOAN_NUMBER', $loanNumber)->first();
-            $cekKwitansi = M_Kwitansi::where('STTS_PAYMENT', 'WAITING CANCEL')->where('LOAN_NUMBER', $loanNumber)->first();
+            $cekKwitansi = M_Kwitansi::whereIn('STTS_PAYMENT', ['PENDING', 'WAITING CANCEL'])
+                ->where('LOAN_NUMBER', $loanNumber)
+                ->first();
 
             if ($cekKwitansi) {
                 return $schedule;

@@ -174,20 +174,58 @@ if (!function_exists('generateCodeKwitansi')) {
     {
         $branchId = $request->input('CABANG', $request->input('cabang')) ?? $request->user()->branch_id;
         $branch = M_Branch::findOrFail($branchId);
-        $branchCodeNumber = $branch->CODE_NUMBER;
+        $branchCodeNumber = (string) $branch->CODE_NUMBER;
 
         $prefix = $prefix ?? '';
         $prefixWithHyphen = $prefix . '-';
+        $lastSequence = null;
 
-        $latestRecord = DB::table($table)
-            ->select($column)
-            ->where($column, 'like', '%' . $branchCodeNumber . '%')
-            ->orderByRaw("CAST(SUBSTRING($column, -5) AS UNSIGNED) DESC")
-            ->first();
+        if (\Illuminate\Support\Facades\Schema::hasTable('kwitansi_sequences')) {
+            $seqRow = DB::table('kwitansi_sequences')
+                ->where('table_name', $table)
+                ->where('branch_code_number', $branchCodeNumber)
+                ->lockForUpdate()
+                ->first();
 
-        $lastSequence = $latestRecord
-            ? (int) substr($latestRecord->$column, -5) + 1
-            : 1;
+            if ($seqRow) {
+                $lastSequence = (int) $seqRow->last_sequence + 1;
+                DB::table('kwitansi_sequences')
+                    ->where('id', $seqRow->id)
+                    ->update([
+                        'last_sequence' => $lastSequence,
+                        'updated_at' => now(),
+                    ]);
+            } else {
+                $latestRecord = DB::table($table)
+                    ->select($column)
+                    ->where($column, 'like', '%' . $branchCodeNumber . '%')
+                    ->orderByRaw("CAST(SUBSTRING($column, -5) AS UNSIGNED) DESC")
+                    ->first();
+
+                $lastSequence = $latestRecord
+                    ? (int) substr($latestRecord->$column, -5) + 1
+                    : 1;
+
+                DB::table('kwitansi_sequences')->insert([
+                    'table_name' => $table,
+                    'branch_code_number' => $branchCodeNumber,
+                    'last_sequence' => $lastSequence,
+                    'updated_at' => now(),
+                ]);
+            }
+        }
+
+        if ($lastSequence === null) {
+            $latestRecord = DB::table($table)
+                ->select($column)
+                ->where($column, 'like', '%' . $branchCodeNumber . '%')
+                ->orderByRaw("CAST(SUBSTRING($column, -5) AS UNSIGNED) DESC")
+                ->first();
+
+            $lastSequence = $latestRecord
+                ? (int) substr($latestRecord->$column, -5) + 1
+                : 1;
+        }
 
         $year = date('y');
         $month = date('m');
@@ -394,76 +432,76 @@ if (!function_exists('converttodecimal')) {
     }
 }
 
-if (!function_exists('excelRate')) {
-    function excelRate($nper, $pmt, $pv, $fv = 0, $type = 0, $guess = 0.1)
-    {
-        $tolerance = 1.0e-15; // Toleransi tinggi untuk presisi
-        $maxIterations = 500;
+// if (!function_exists('excelRate')) {
+//     function excelRate($nper, $pmt, $pv, $fv = 0, $type = 0, $guess = 0.1)
+//     {
+//         $tolerance = 1.0e-15; // Toleransi tinggi untuk presisi
+//         $maxIterations = 500;
 
-        if ($nper <= 0) {
-            return false;
-        }
+//         if ($nper <= 0) {
+//             return false;
+//         }
 
-        $rate = $guess;
-        for ($i = 0; $i < $maxIterations; $i++) {
-            $f = calculateRateEquation($rate, $nper, $pmt, $pv, $fv, $type);
-            $df = calculateRateDerivative($rate, $nper, $pmt, $pv, $fv, $type);
+//         $rate = $guess;
+//         for ($i = 0; $i < $maxIterations; $i++) {
+//             $f = calculateRateEquation($rate, $nper, $pmt, $pv, $fv, $type);
+//             $df = calculateRateDerivative($rate, $nper, $pmt, $pv, $fv, $type);
 
-            if (abs($df) < $tolerance) {
-                return false;
-            }
+//             if (abs($df) < $tolerance) {
+//                 return false;
+//             }
 
-            $newRate = $rate - $f / $df;
+//             $newRate = $rate - $f / $df;
 
-            // Cek konvergensi
-            if (abs($newRate - $rate) < $tolerance) {
-                return ceilToPrecision($newRate, 10);
-            }
+//             // Cek konvergensi
+//             if (abs($newRate - $rate) < $tolerance) {
+//                 return ceilToPrecision($newRate, 10);
+//             }
 
-            $rate = $newRate;
-        }
+//             $rate = $newRate;
+//         }
 
-        return false;
-    }
-}
+//         return false;
+//     }
+// }
 
-if (!function_exists('calculateRateEquation')) {
-    function calculateRateEquation($rate, $nper, $pmt, $pv, $fv, $type)
-    {
-        if (abs($rate) < 1e-15) {
-            return $pv + $pmt * $nper + $fv;
-        }
+// if (!function_exists('calculateRateEquation')) {
+//     function calculateRateEquation($rate, $nper, $pmt, $pv, $fv, $type)
+//     {
+//         if (abs($rate) < 1e-15) {
+//             return $pv + $pmt * $nper + $fv;
+//         }
 
-        $pow = pow(1 + $rate, $nper);
-        return $pv * $pow
-            + $pmt * (1 + $rate * $type) * (($pow - 1) / $rate)
-            + $fv;
-    }
-}
+//         $pow = pow(1 + $rate, $nper);
+//         return $pv * $pow
+//             + $pmt * (1 + $rate * $type) * (($pow - 1) / $rate)
+//             + $fv;
+//     }
+// }
 
-if (!function_exists('calculateRateDerivative')) {
-    function calculateRateDerivative($rate, $nper, $pmt, $pv, $fv, $type)
-    {
-        if (abs($rate) < 1e-15) {
-            return $pv * $nper + $pmt * $nper * $type;
-        }
+// if (!function_exists('calculateRateDerivative')) {
+//     function calculateRateDerivative($rate, $nper, $pmt, $pv, $fv, $type)
+//     {
+//         if (abs($rate) < 1e-15) {
+//             return $pv * $nper + $pmt * $nper * $type;
+//         }
 
-        $pow1 = pow(1 + $rate, $nper - 1);
-        $pow2 = pow(1 + $rate, $nper);
+//         $pow1 = pow(1 + $rate, $nper - 1);
+//         $pow2 = pow(1 + $rate, $nper);
 
-        return $pv * $nper * $pow1
-            + $pmt * $type * $nper * (1 + $rate)
-            + $pmt * ($nper * $pow1 - (($pow2 - 1) / ($rate * $rate)));
-    }
-}
+//         return $pv * $nper * $pow1
+//             + $pmt * $type * $nper * (1 + $rate)
+//             + $pmt * ($nper * $pow1 - (($pow2 - 1) / ($rate * $rate)));
+//     }
+// }
 
-if (!function_exists('ceilToPrecision')) {
-    function ceilToPrecision($number, $precision)
-    {
-        $factor = pow(10, $precision);
-        return round($number * $factor) / $factor;
-    }
-}
+// if (!function_exists('ceilToPrecision')) {
+//     function ceilToPrecision($number, $precision)
+//     {
+//         $factor = pow(10, $precision);
+//         return round($number * $factor) / $factor;
+//     }
+// }
 
 if (!function_exists('getCustomerDocument')) {
     function getCustomerDocument($cust_id, $param)

@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Master\MsRateRanges\Rq_StoreMsRateRanges;
 use App\Http\Master\MsRateRanges\Rs_MsRateRanges;
 use App\Http\Master\MsRateRanges\S_MsRateRanges;
+use Illuminate\Http\Request;
 
 class C_MsRateRanges extends Controller
 {
@@ -18,26 +19,27 @@ class C_MsRateRanges extends Controller
 
     public function index()
     {
-        return ApiResponse::run(fn() => Rs_MsRateRanges::collection(
-            $this->services->getAll()
-        ));
+        return ApiResponse::run(fn() => Rs_MsRateRanges::collection($this->services->getAll()));
+    }
+
+    public function schema()
+    {
+        return ApiResponse::run(fn() => Rs_MsRateRanges::collection($this->services->getAll()));
     }
 
     public function show(string $id)
     {
-        return ApiResponse::run(fn() => new Rs_MsRateRanges(
-            $this->services->findById($id)
-        ));
+        return ApiResponse::run(fn() => Rs_MsRateRanges::collection($this->services->getSchemes($id)));
     }
 
     public function store(Rq_StoreMsRateRanges  $request)
     {
-        return ApiResponse::run(fn() => new Rs_MsRateRanges($this->services->create($request)));
+        return ApiResponse::run(fn() => $this->services->create($request));
     }
 
     public function update(Rq_StoreMsRateRanges  $request, string $id)
     {
-        return ApiResponse::run(fn() => new Rs_MsRateRanges($this->services->update($request, $id)));
+        return ApiResponse::run(fn() => $this->services->update($request, $id));
     }
 
     public function destroy(string $id)
@@ -46,5 +48,10 @@ class C_MsRateRanges extends Controller
             'message' => 'Data berhasil dihapus',
             'status'  => $this->services->delete($id)
         ]));
+    }
+
+    public function import(Request $request)
+    {
+        return ApiResponse::run(fn() => $this->services->import($request));
     }
 }

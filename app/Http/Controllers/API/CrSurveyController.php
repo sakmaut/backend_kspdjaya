@@ -65,7 +65,12 @@ class CrSurveyController extends Controller
     {
         try {
             $checkSurveyExist = $this->CrSurvey
-                ->with(['cr_guarante_vehicle', 'cr_guarante_sertification', 'survey_approval'])
+                ->with([
+                    'cr_guarante_vehicle',
+                    'cr_guarante_sertification',
+                    'survey_approval',
+                    'cr_survey_document',
+                ])
                 ->where('id', $id)
                 ->whereNull('deleted_at')->first();
 
@@ -89,11 +94,15 @@ class CrSurveyController extends Controller
                 'id' => 'required|string|unique:cr_survey',
             ]);
 
-            $check_id_approval =  M_SurveyApproval::where('CR_SURVEY_ID', $request->id)->get();
-
-            if ($check_id_approval->isNotEmpty()) {
-                throw new Exception("Id Approval Is Exist", 404);
+            if (collect($request->jaminan)->isEmpty()) {
+                throw new Exception("Jaminan tidak boleh kosong", 422);
             }
+
+            // $check_id_approval =  M_SurveyApproval::where('CR_SURVEY_ID', $request->id)->get();
+
+            // if ($check_id_approval->isNotEmpty()) {
+            //     throw new Exception("Id Approval Is Exist", 404);
+            // }
 
             if (!empty($request->data_nasabah['dokumen_indentitas'])) {
                 foreach ($request->data_nasabah['dokumen_indentitas'] as $list) {
@@ -113,10 +122,7 @@ class CrSurveyController extends Controller
 
             $this->createCrSurvey($request);
             $this->createCrProspekApproval($request);
-
-            if (collect($request->jaminan)->isNotEmpty()) {
-                $this->insert_guarante($request);
-            }
+            $this->insert_guarante($request);
 
             DB::commit();
             return response()->json(['message' => 'created successfully'], 200);
@@ -129,13 +135,13 @@ class CrSurveyController extends Controller
     {
         $plafond = (int) $request->order['plafond'];
 
-        if ($request->order['jenis_angsuran'] === 'bunga_menurun') {
-            $angsuran = $this->s_bungaMenurunFee->getFeeByLoanAmount($plafond);
-        }else{
-            $angsuran = (object) [
-                'INSTALLMENT' => 0
-            ];
-        }
+        // if ($request->order['jenis_angsuran'] === 'bunga_menurun') {
+        //     $angsuran = $this->s_bungaMenurunFee->getFeeByLoanAmount($plafond);
+        // }else{
+        //     $angsuran = (object) [
+        //         'INSTALLMENT' => 0
+        //     ];
+        // }
 
         $data_array = [
             'id' => $request->id,
@@ -143,7 +149,7 @@ class CrSurveyController extends Controller
             'visit_date' => isset($request->data_survey['tgl_survey']) && !empty($request->data_survey['tgl_survey']) ? $request->data_survey['tgl_survey'] : null,
             'tujuan_kredit' => $request->order['tujuan_kredit'] ?? null,
             'plafond' => $request->order['plafond'] ?? null,
-            'angsuran' => (float) $angsuran->INSTALLMENT ?? 0,
+            // 'angsuran' => (float) $angsuran->INSTALLMENT ?? 0,
             'angsuran' => 0,
             'tenor' => $request->order['tenor'] ?? null,
             'category' => $request->order['category'] ?? null,

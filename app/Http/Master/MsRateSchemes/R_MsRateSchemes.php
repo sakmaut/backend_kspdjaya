@@ -2,8 +2,6 @@
 
 namespace App\Http\Master\MsRateSchemes;
 
-use App\Http\Master\MsRateSchemes\M_MsRateSchemes;
-
 class R_MsRateSchemes
 {
     public function __construct(
@@ -11,8 +9,8 @@ class R_MsRateSchemes
     ) {}
 
     protected array $withRelations = [
-        'rateRange',
-        'schemeFees.feeComponent'
+        'range',
+        'fees.component',
     ];
 
     protected array $columns = [
@@ -20,6 +18,7 @@ class R_MsRateSchemes
         'ms_rate_range_id',
         'tenor',
         'bunga',
+        'period',
         'is_active',
     ];
 
@@ -33,8 +32,13 @@ class R_MsRateSchemes
     public function getAll()
     {
         return $this->baseQuery()
-            ->orderBy('tenor', 'asc')
-            ->get();
+            ->get()
+            ->sortBy([
+                ['range.kategori', 'asc'],
+                ['range.min_nominal', 'asc'],
+                ['tenor', 'asc'],
+            ])
+            ->values();
     }
 
     public function findById(string $id)
@@ -46,8 +50,19 @@ class R_MsRateSchemes
     {
         return $this->baseQuery()
             ->where('ms_rate_range_id', $rangeId)
-            ->orderBy('tenor', 'asc')
+            ->orderBy('tenor')
             ->get();
+    }
+
+    public function existsDuplicate(string $kategori, $min, $max, int $tenor): bool
+    {
+        return $this->model->query()
+            ->where('tenor', $tenor)
+            ->whereHas('range', fn($q) => $q
+                ->where('kategori', $kategori)
+                ->where('min_nominal', $min)
+                ->where('max_nominal', $max))
+            ->exists();
     }
 
     public function store(array $data)
@@ -55,14 +70,29 @@ class R_MsRateSchemes
         return $this->model->create($data);
     }
 
-    public function update($scheme, array $data)
+    public function update(M_MsRateSchemes $scheme, array $data)
     {
         $scheme->update($data);
-        return $scheme->fresh();
+
+        return $this->findById($scheme->getKey());
     }
 
-    public function delete($scheme)
+    public function delete(M_MsRateSchemes $scheme)
     {
+        $scheme->fees()->delete();
+
         return $scheme->delete();
+    }
+
+    public function existsInOtherRange(string $rangeId, string $kategori, $min, $max, array $tenors): bool
+    {
+        return $this->model->query()
+            ->where('ms_rate_range_id', '!=', $rangeId)
+            ->whereIn('tenor', $tenors)
+            ->whereHas('range', fn($q) => $q
+                ->where('kategori', $kategori)
+                ->where('min_nominal', $min)
+                ->where('max_nominal', $max))
+            ->exists();
     }
 }
