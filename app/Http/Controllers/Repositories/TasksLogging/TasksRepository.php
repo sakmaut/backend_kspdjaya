@@ -18,45 +18,49 @@ class TasksRepository
 
     function create($request, $title, $type, $type_id, $status, $descr, $to = '')
     {
-        $user = $request->user();
-        $timestamp = now();
+        try {
+            $user = $request->user();
+            $timestamp = now();
 
-        $getCurrentPosition = $user->position;
-        $setPositionAvailable  = ['mcf', 'kolektor'];
-        $checkposition = in_array(strtolower($getCurrentPosition), $setPositionAvailable);
+            $getCurrentPosition = $user->position;
+            $setPositionAvailable  = ['mcf', 'kolektor'];
+            $checkposition = in_array(strtolower($getCurrentPosition), $setPositionAvailable);
 
-        if ($checkposition && $type == 'request_payment') {
-            $setTo = 'ADMIN';
-        } else {
-            $setTo = 'HO';
-        }
+            if ($checkposition && $type == 'request_payment') {
+                $setTo = 'ADMIN';
+            } else {
+                $setTo = 'HO';
+            }
 
-        $data = [
-            'type' => $type,
-            'status' => $status,
-            'descr' => $descr ?? '',
-            'recipient_id' => $to != '' ? $to : $setTo,
-        ];
+            $data = [
+                'type' => $type,
+                'status' => $status,
+                'descr' => $descr ?? '',
+                'recipient_id' => $to != '' ? $to : $setTo,
+            ];
 
-        $check = $this->tasksModel->where('type_id', $type_id)->first();
+            $check = $this->tasksModel->where('type_id', $type_id)->first();
 
-        if ($check) {
-            $data['updated_by'] = $user->id;
-            $data['updated_at'] = $timestamp;
+            if ($check) {
+                $data['updated_by'] = $user->id;
+                $data['updated_at'] = $timestamp;
 
-            $check->update($data);
-        } else {
-            $data = array_merge($data, [
-                'title' => $title,
-                'type_id' => $type_id,
-                'created_id' => $user->id,
-                'created_by' => $user->fullname,
-                'created_branch' => $user->branch_id,
-                'created_position' => $user->position,
-                'created_at' => $timestamp,
-            ]);
+                $check->update($data);
+            } else {
+                $data = array_merge($data, [
+                    'title' => $title,
+                    'type_id' => $type_id,
+                    'created_id' => $user->id,
+                    'created_by' => $user->fullname,
+                    'created_branch' => $user->branch_id,
+                    'created_position' => $user->position,
+                    'created_at' => $timestamp,
+                ]);
 
-            $this->tasksModel::create($data);
+                $this->tasksModel::create($data);
+            }
+        } catch (\Throwable $e) {
+
         }
     }
 }
