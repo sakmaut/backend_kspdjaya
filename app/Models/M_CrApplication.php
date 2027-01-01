@@ -153,63 +153,134 @@ class M_CrApplication extends Model
         return $this->hasMany(M_CrSurveyDocument::class, 'CR_SURVEY_ID', 'CR_SURVEY_ID');
     }
 
+    // public static function fpkListData($request, ...$params)
+    // {
+    //     $getPosition = $request->user()->position;
+    //     $getBranch = $request->user()->branch_id;
+
+    //     $query = DB::table('cr_application as t1')
+    //         ->join('cr_survey as t2', 't2.id', '=', 't1.CR_SURVEY_ID')
+    //         ->join('branch as t3', 't3.ID', '=', 't1.BRANCH')
+    //         ->join('users as t4', 't4.id', '=', 't2.created_by')
+    //         // ->join('application_approval as t6', 't6.cr_application_id', '=', 't1.ID')
+    //         ->join('cr_personal as t7', 't7.APPLICATION_ID', '=', 't1.ID')
+    //         ->join('survey_approval as t8', 't8.CR_SURVEY_ID', '=', 't2.id');
+
+    //     if ($getPosition !== 'HO') {
+    //         $query->where('t1.BRANCH', $getBranch);
+    //     }
+
+    //     if (!empty($params)) {
+    //         $statuses = [];
+    //         foreach ($params as $param) {
+    //             $statuses[] = $param;
+    //         }
+    //         $query->whereIn('t8.CODE', $statuses);
+    //     }
+
+    //     $query->groupBy(
+    //         't1.id',
+    //         't1.ORDER_NUMBER',
+    //         't3.NAME',
+    //         't4.fullname',
+    //         DB::raw('COALESCE(t1.INSTALLMENT_TYPE, t2.jenis_angsuran)'),
+    //         DB::raw('COALESCE(t7.NAME, t2.nama)'),
+    //         DB::raw('COALESCE(t1.SUBMISSION_VALUE, t2.plafond)'),
+    //         DB::raw('COALESCE(t1.tenor, t2.tenor)'),
+    //         't8.APPROVAL_RESULT',
+    //         't8.CODE',
+    //         't1.CREATE_DATE'
+    //     )
+    //         ->orderBy('t1.CREATE_DATE', 'desc')
+    //         ->select(
+    //             't1.id',
+    //             't1.ORDER_NUMBER as order_number',
+    //             't3.NAME as cabang',
+    //             't4.fullname as nama_ao',
+    //         DB::raw("CASE LOWER(COALESCE(t1.INSTALLMENT_TYPE, t2.jenis_angsuran))
+    //                         WHEN 'bunga_menurun' THEN 'BUNGA MENURUN'
+    //                         WHEN 'bulanan' THEN 'BULANAN'
+    //                         WHEN 'musiman' THEN 'MUSIMAN'
+    //                         ELSE COALESCE(t1.INSTALLMENT_TYPE, t2.jenis_angsuran)
+    //                     END as jenis_angsuran
+    //                 "),
+    //         DB::raw('COALESCE(t7.NAME, t2.nama) as nama_debitur'),
+    //             DB::raw('COALESCE(t1.SUBMISSION_VALUE, t2.plafond) as plafond'),
+    //             DB::raw('COALESCE(t1.tenor, t2.tenor) as tenor'),
+    //             't8.APPROVAL_RESULT as status',
+    //             't8.CODE as status_code'
+    //         );
+
+    //     return $query->get();
+    // }
+
     public static function fpkListData($request, ...$params)
     {
-        $getPosition = $request->user()->position;
-        $getBranch = $request->user()->branch_id;
+        $user = $request->user();
+
+        $now = now();
 
         $query = DB::table('cr_application as t1')
             ->join('cr_survey as t2', 't2.id', '=', 't1.CR_SURVEY_ID')
             ->join('branch as t3', 't3.ID', '=', 't1.BRANCH')
             ->join('users as t4', 't4.id', '=', 't2.created_by')
-            // ->join('application_approval as t6', 't6.cr_application_id', '=', 't1.ID')
             ->join('cr_personal as t7', 't7.APPLICATION_ID', '=', 't1.ID')
-            ->join('survey_approval as t8', 't8.CR_SURVEY_ID', '=', 't2.id');
+            ->join('survey_approval as t8', 't8.CR_SURVEY_ID', '=', 't2.id')
 
-        if ($getPosition !== 'HO') {
-            $query->where('t1.BRANCH', $getBranch);
-        }
+            // Maksimal 3 bulan terakhir
+            ->whereBetween('t1.CREATE_DATE', [
+                $now->copy()->subMonthsNoOverflow(3)->startOfDay(),
+                $now,
+            ])
 
-        if (!empty($params)) {
-            $statuses = [];
-            foreach ($params as $param) {
-                $statuses[] = $param;
-            }
-            $query->whereIn('t8.CODE', $statuses);
-        }
+            // Filter cabang selain HO
+            ->when($user->position !== 'HO', function ($query) use ($user) {
+                $query->where('t1.BRANCH', $user->branch_id);
+            })
 
-        $query->groupBy(
-            't1.id',
-            't1.ORDER_NUMBER',
-            't3.NAME',
-            't4.fullname',
-            DB::raw('COALESCE(t1.INSTALLMENT_TYPE, t2.jenis_angsuran)'),
-            DB::raw('COALESCE(t7.NAME, t2.nama)'),
-            DB::raw('COALESCE(t1.SUBMISSION_VALUE, t2.plafond)'),
-            DB::raw('COALESCE(t1.tenor, t2.tenor)'),
-            't8.APPROVAL_RESULT',
-            't8.CODE',
-            't1.CREATE_DATE'
-        )
-            ->orderBy('t1.CREATE_DATE', 'desc')
+            // Filter status approval
+            ->when(!empty($params), function ($query) use ($params) {
+                $query->whereIn('t8.CODE', $params);
+            })
+
             ->select(
                 't1.id',
                 't1.ORDER_NUMBER as order_number',
                 't3.NAME as cabang',
                 't4.fullname as nama_ao',
-            DB::raw("CASE LOWER(COALESCE(t1.INSTALLMENT_TYPE, t2.jenis_angsuran))
-                            WHEN 'bunga_menurun' THEN 'BUNGA MENURUN'
-                            WHEN 'bulanan' THEN 'BULANAN'
-                            WHEN 'musiman' THEN 'MUSIMAN'
-                            ELSE COALESCE(t1.INSTALLMENT_TYPE, t2.jenis_angsuran)
-                        END as jenis_angsuran
-                    "),
-            DB::raw('COALESCE(t7.NAME, t2.nama) as nama_debitur'),
+
+                DB::raw("
+                    CASE LOWER(COALESCE(t1.INSTALLMENT_TYPE, t2.jenis_angsuran))
+                        WHEN 'bunga_menurun' THEN 'BUNGA MENURUN'
+                        WHEN 'bulanan' THEN 'BULANAN'
+                        WHEN 'musiman' THEN 'MUSIMAN'
+                        ELSE COALESCE(t1.INSTALLMENT_TYPE, t2.jenis_angsuran)
+                    END as jenis_angsuran
+                "),
+
+                DB::raw('COALESCE(t7.NAME, t2.nama) as nama_debitur'),
                 DB::raw('COALESCE(t1.SUBMISSION_VALUE, t2.plafond) as plafond'),
                 DB::raw('COALESCE(t1.tenor, t2.tenor) as tenor'),
+
                 't8.APPROVAL_RESULT as status',
                 't8.CODE as status_code'
-            );
+            )
+
+            ->groupBy(
+                't1.id',
+                't1.ORDER_NUMBER',
+                't3.NAME',
+                't4.fullname',
+                DB::raw('COALESCE(t1.INSTALLMENT_TYPE, t2.jenis_angsuran)'),
+                DB::raw('COALESCE(t7.NAME, t2.nama)'),
+                DB::raw('COALESCE(t1.SUBMISSION_VALUE, t2.plafond)'),
+                DB::raw('COALESCE(t1.tenor, t2.tenor)'),
+                't8.APPROVAL_RESULT',
+                't8.CODE',
+                't1.CREATE_DATE'
+            )
+
+            ->orderByDesc('t1.CREATE_DATE');
 
         return $query->get();
     }

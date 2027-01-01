@@ -1540,66 +1540,152 @@ class CrAppilcationController extends Controller
         ]);
     }
 
+    // public function check_order_document(Request $request)
+    // {
+    //     $loan_number = $request->loan_number === 'undefined' ? null : $request->loan_number;
+    //     $atas_nama   = $request->atas_nama === 'undefined' ? null : $request->atas_nama;
+    //     $cabang      = $request->cabang === 'undefined' ? null : $request->cabang;
+    //     $dari = $request->dari;
+    //     $sampai = $request->sampai;
+
+    //     $results = M_Credit::select([
+    //         'ID',
+    //         'LOAN_NUMBER',
+    //         'ORDER_NUMBER',
+    //         'CUST_CODE',
+    //         'INSTALLMENT_DATE',
+    //         'BRANCH',
+    //         'CREATED_AT'
+    //     ])
+    //         ->with([
+    //             'customer:ID,CUST_CODE,NAME',
+    //             'customer.customer_document',
+    //             'collateral:ID,CR_CREDIT_ID,POLICE_NUMBER',
+    //             'collateral.documents',
+    //             'branch:ID,NAME',
+    //             'cr_application.cr_survey.cr_survey_document'
+    //         ])
+    //         ->orderByDesc('CREATED_AT')
+    //         ->when(
+    //             !empty($loan_number),
+    //             fn($q) => $q->where('LOAN_NUMBER', $loan_number)
+    //         )
+    //         ->when(
+    //             !empty($atas_nama),
+    //             fn($q) =>
+    //             $q->whereHas('customer', function ($c) use ($atas_nama) {
+    //                 $c->where('NAME', 'LIKE', "%{$atas_nama}%");
+    //             })
+    //         )
+    //         ->when(
+    //             !empty($cabang),
+    //             fn($q) =>
+    //             $q->whereHas('branch', function ($b) use ($cabang) {
+    //                 $b->where('CODE', $cabang);
+    //             })
+    //         )
+    //         ->when(
+    //             $request->filled('dari') && $request->filled('sampai'),
+    //             function ($q) use ($dari, $sampai) {
+    //                 $q->whereBetween('CREATED_AT', [
+    //                     Carbon::parse($dari)->startOfDay(),
+    //                     Carbon::parse($sampai)->endOfDay()
+    //                 ]);
+    //             },
+    //             function ($q) {
+    //                 $q->whereDate('CREATED_AT', now());
+    //             }
+    //         )
+    //         ->get();
+
+    //     $dto = R_DetailDocument::collection($results);
+
+    //     return response()->json($dto);
+    // }
+
     public function check_order_document(Request $request)
     {
-        $loan_number = $request->loan_number === 'undefined' ? null : $request->loan_number;
-        $atas_nama   = $request->atas_nama === 'undefined' ? null : $request->atas_nama;
-        $cabang      = $request->cabang === 'undefined' ? null : $request->cabang;
-        $dari = $request->dari;
-        $sampai = $request->sampai;
+        $normalize = static fn ($value) =>
+            $value === 'undefined' ? null : $value;
 
-        $results = M_Credit::select([
-            'ID',
-            'LOAN_NUMBER',
-            'ORDER_NUMBER',
-            'CUST_CODE',
-            'INSTALLMENT_DATE',
-            'BRANCH',
-            'CREATED_AT'
-        ])
+        $loanNumber = $normalize($request->loan_number);
+        $atasNama   = $normalize($request->atas_nama);
+        $cabang     = $normalize($request->cabang);
+
+        $now = now();
+
+        $hasDateRange = $request->filled('dari')
+            && $request->filled('sampai');
+
+        $startDate = $hasDateRange
+            ? Carbon::parse($request->dari)->startOfDay()
+            : $now->copy()->startOfDay();
+
+        $endDate = $hasDateRange
+            ? Carbon::parse($request->sampai)->addDay()->startOfDay()
+            : $now->copy()->addDay()->startOfDay();
+
+        $results = M_Credit::query()
+            ->select([
+                'ID',
+                'LOAN_NUMBER',
+                'ORDER_NUMBER',
+                'CUST_CODE',
+                'INSTALLMENT_DATE',
+                'BRANCH',
+                'CREATED_AT',
+            ])
+
+            // Filter tanggal agar index dapat dimanfaatkan
+            ->where('CREATED_AT', '>=', $startDate)
+            ->where('CREATED_AT', '<', $endDate)
+
+            // Filter nomor kontrak
+            ->when(
+                filled($loanNumber),
+                fn ($q) => $q->where('LOAN_NUMBER', $loanNumber)
+            )
+
+            // Filter nama debitur
+            ->when(
+                filled($atasNama),
+                fn ($q) => $q->whereHas(
+                    'customer',
+                    fn ($customer) => $customer->where(
+                        'NAME',
+                        'LIKE',
+                        "%{$atasNama}%"
+                    )
+                )
+            )
+
+            // Filter cabang
+            ->when(
+                filled($cabang),
+                fn ($q) => $q->whereHas(
+                    'branch',
+                    fn ($branch) => $branch->where('CODE', $cabang)
+                )
+            )
+
+            // Eager loading
             ->with([
                 'customer:ID,CUST_CODE,NAME',
                 'customer.customer_document',
+
                 'collateral:ID,CR_CREDIT_ID,POLICE_NUMBER',
                 'collateral.documents',
+
                 'branch:ID,NAME',
-                'cr_application.cr_survey.cr_survey_document'
+
+                'cr_application.cr_survey.cr_survey_document',
             ])
+
             ->orderByDesc('CREATED_AT')
-            ->when(
-                !empty($loan_number),
-                fn($q) => $q->where('LOAN_NUMBER', $loan_number)
-            )
-            ->when(
-                !empty($atas_nama),
-                fn($q) =>
-                $q->whereHas('customer', function ($c) use ($atas_nama) {
-                    $c->where('NAME', 'LIKE', "%{$atas_nama}%");
-                })
-            )
-            ->when(
-                !empty($cabang),
-                fn($q) =>
-                $q->whereHas('branch', function ($b) use ($cabang) {
-                    $b->where('CODE', $cabang);
-                })
-            )
-            ->when(
-                $request->filled('dari') && $request->filled('sampai'),
-                function ($q) use ($dari, $sampai) {
-                    $q->whereBetween('CREATED_AT', [
-                        Carbon::parse($dari)->startOfDay(),
-                        Carbon::parse($sampai)->endOfDay()
-                    ]);
-                },
-                function ($q) {
-                    $q->whereDate('CREATED_AT', now());
-                }
-            )
             ->get();
 
-        $dto = R_DetailDocument::collection($results);
-
-        return response()->json($dto);
+        return response()->json(
+            R_DetailDocument::collection($results)
+        );
     }
 }
